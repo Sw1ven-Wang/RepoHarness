@@ -9,6 +9,9 @@ import tempfile
 import time
 from pathlib import Path
 
+if not hasattr(tarfile, "data_filter"):
+    from backports import tarfile
+
 from repo_code.util import RepoError,atomic_write,digest,uid
 from repo_code.workspace import Workspace,relative_path
 

@@ -1,9 +1,9 @@
-import io,json,subprocess,sys,tarfile
+import io,json,subprocess,sys
 from pathlib import Path
 
 import pytest
 
-from harbor_repo_code.bridge import PROCESS,HarborSandbox
+from harbor_repo_code.bridge import PROCESS,HarborSandbox,tarfile
 from repo_code.storage import Store
 from repo_code.util import RepoError,digest
 
