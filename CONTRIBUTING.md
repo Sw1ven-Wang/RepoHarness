@@ -4,7 +4,7 @@ Install Python 3.11+ and `python -m pip install -e '.[dev,chatgpt]'`.
 Use a fresh state directory outside the task workspace. Keep credentials and
 model authorization in private Host storage, never in tests or task containers.
 
-Run `python -m pytest -p pytest_asyncio.plugin tests -q` for developer checks.
+Run `python -m pytest -p asyncio tests -q` for developer checks.
 Some isolation tests require Linux root; a skipped test is not an acceptance.
 Use a disposable Linux host/CI for `scripts/validate.py --suite native --timeout-seconds 1800` and the
 documented Docker suite separately. Live model tests are opt-in and may consume

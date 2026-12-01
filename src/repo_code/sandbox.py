@@ -133,7 +133,13 @@ class Sandbox:
             name="repo-code-"+lease_id
             cmd=["docker","run","-i","--rm","--name",name,"--network=none","--read-only","--cap-drop=ALL","--security-opt=no-new-privileges","--pids-limit=32","--memory=768m","--cpus=1","--user=65534:65534","--tmpfs=/tmp:rw,nosuid,size=64m","-v",f"{root/'workspace'}:/workspace"+(":ro" if readonly else ""),"-w","/workspace",self.image,*argv];cwd=None
         else:
-            cmd=argv;cwd=workspace
+            if argv[0] in {"python", "python3"}:
+                cmd = [sys.executable, *argv[1:]]
+            elif argv[0] == "pytest":
+                cmd = [sys.executable, "-m", "pytest", *argv[1:]]
+            else:
+                cmd = argv
+            cwd = workspace
         out=tempfile.TemporaryFile();err=tempfile.TemporaryFile()
         env={k:v for k,v in os.environ.items() if k in {"PATH","SYSTEMROOT","WINDIR","LANG"}}
         env.update({"PYTHONDONTWRITEBYTECODE":"1","PYTHONNOUSERSITE":"1"})

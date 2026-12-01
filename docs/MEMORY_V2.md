@@ -73,7 +73,7 @@ Host 状态来自 Operation、Contract、文件快照与实际验收，模型的
 ## 复核
 
 ```powershell
-.venv/Scripts/python.exe -m pytest -p pytest_asyncio.plugin tests/test_memory_v2_contracts.py --basetemp=.venv/pytest-memory-review
+.venv/Scripts/python.exe -m pytest -p asyncio tests/test_memory_v2_contracts.py --basetemp=.venv/pytest-memory-review
 .venv/Scripts/python.exe scripts/run_native_tests.py --output NEW_REPORT_DIRECTORY
 ```
 

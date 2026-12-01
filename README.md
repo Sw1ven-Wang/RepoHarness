@@ -62,7 +62,7 @@ repo-code --state-root /absolute/path/to/private-state \
 python -m pip install -e '.[dev,chatgpt]'
 python scripts/check_distribution.py
 # 普通开发检查；Windows 的 native 隔离项会跳过，不能作为完整验收。
-python -m pytest -p pytest_asyncio.plugin tests -q
+python -m pytest -p asyncio tests -q
 # 独立 Linux 环境内的完整 native 验证：
 sudo .venv/bin/python scripts/validate.py --suite native --timeout-seconds 1800
 ```

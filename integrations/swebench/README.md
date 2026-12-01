@@ -38,7 +38,7 @@ Docker socket、Host 目录、API Key 和评测材料仍只位于可信控制侧
 并从本目录运行以避免导入旧冻结版 Adapter。显式加载 pytest-asyncio：
 
 ```bash
-python -m pytest -p pytest_asyncio.plugin test_adapter.py test_network.py -q
+python -m pytest -p asyncio test_adapter.py test_network.py -q
 ```
 
 本次验证记录：
