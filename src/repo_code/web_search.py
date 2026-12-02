@@ -1,4 +1,10 @@
-"""Host-side public web search through the OpenAI Responses API."""
+"""Host-side search backends for the web.search tool."""
+import asyncio
+from functools import partial
+from http.client import HTTPSConnection, HTTPException
+import json
+import os
+from urllib.parse import urlencode
 from urllib.parse import urlsplit
 
 from .util import RepoError
@@ -43,3 +49,53 @@ async def search_web(client, query, timeout):
     links.sort(key=lambda link: link['title'] == link['url'])
     return {'summary': response.output_text, 'sources': links[:12],
             'usage': response.usage.model_dump() if response.usage else {}}
+
+def configure_search(backend, chat_provider, model):
+    if backend == 'brave':
+        token = os.getenv('BRAVE_SEARCH_API_KEY')
+        if not token:
+            raise RepoError('WEB_SEARCH_KEY_MISSING', 'Set BRAVE_SEARCH_API_KEY to enable Brave Search.')
+        return partial(brave_search, token)
+    if backend == 'openai' and chat_provider == 'openai' and hasattr(model.client, 'responses'):
+        return partial(search_web, model.client)
+    raise RepoError('WEB_SEARCH_PROVIDER_REQUIRED',
+                    'Select --search-provider brave or use the OpenAI provider with a Responses-compatible endpoint.')
+
+
+def _brave_request(token, query, timeout):
+    conn = HTTPSConnection('api.search.brave.com', timeout=timeout)
+    try:
+        params = urlencode({'q': query, 'count': 10, 'text_decorations': 'false'})
+        conn.request('GET', '/res/v1/web/search?' + params, headers={
+            'Accept': 'application/json', 'X-Subscription-Token': token,
+        })
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RepoError('WEB_SEARCH_API_ERROR', f'Brave Search returned HTTP {response.status}.')
+        body = response.read(2_000_001)
+        if len(body) > 2_000_000:
+            raise RepoError('WEB_SEARCH_API_ERROR', 'Brave Search response too large.')
+        return json.loads(body)
+    except TimeoutError:
+        raise RepoError('WEB_SEARCH_TIMEOUT') from None
+    except (OSError, HTTPException, ValueError):
+        raise RepoError('WEB_SEARCH_API_ERROR', 'Could not read Brave Search results.') from None
+    finally:
+        conn.close()
+
+
+async def brave_search(token, query, timeout):
+    payload = await asyncio.to_thread(_brave_request, token, query, timeout)
+    web = payload.get('web') if isinstance(payload, dict) else None
+    rows = web.get('results') if isinstance(web, dict) else None
+    sources = []
+    for row in rows if isinstance(rows, list) else []:
+        url = row.get('url') if isinstance(row, dict) else None
+        if isinstance(url, str) and url.startswith(('https://', 'http://')):
+            sources.append({'title': str(row.get('title') or url)[:500], 'url': url,
+                            'snippet': str(row.get('description') or '')[:1200]})
+        if len(sources) == 10:
+            break
+    if not sources:
+        raise RepoError('WEB_SEARCH_NO_SOURCES', 'Brave Search returned no source links.')
+    return {'sources': sources, 'provider': 'brave'}

@@ -70,6 +70,12 @@ repo-code --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/t
 
 需要联网检索时，在 OpenAI 启动参数中加 `--web-search`，例如 `repocode --sandbox local --provider openai --model gpt-4o-mini --web-search tui`。Agent 可调用 `web.search` 获取摘要和来源链接。Host 仅向搜索接口传入查询文本；搜索使用同一 API Key 和端点，通过 Responses API 单独调用 `gpt-4.1-mini`，会产生模型和搜索工具费用。搜索用量记录在工具回执中。
 
+对话和网页搜索可分别选服务。配置 `BRAVE_SEARCH_API_KEY` 后，使用 `--search-provider brave` 即可启用 Brave 的网页搜索，返回标题、摘要和来源链接。例如使用已配置的 Anthropic 模型：
+
+```bash
+repocode --sandbox local --provider anthropic --model "$MODEL_ID" --search-provider brave tui
+```
+
 单文件创建或编辑的审批界面还支持 `/allow-file`，授权当前 Run 后续写入同一路径。遇到需求不清或重复失败时，交互任务可以暂停并显示具体问题；直接输入答复即可沿用原任务和预算继续。
 
 传入 `tui --contract PATH` 时，每次输入新目标都会按该验收合同启动任务。写入与进程权限分别通过 `--allow-write` 和 `--allow-process` 开启。沙箱、模型、状态目录与现有 CLI 共用配置。

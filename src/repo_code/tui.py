@@ -140,8 +140,8 @@ class Terminal:
             '允许写入' if self.args.allow_write else '写入需审批',
             '允许进程' if self.args.allow_process else '进程需审批',
         ])
-        if self.args.web_search:
-            permissions += '  ·  联网搜索已开启'
+        if self.args.web_search or self.args.search_provider:
+            permissions += f"  ·  联网搜索已开启（{self.args.search_provider or 'openai'}）"
         while True:
             try:
                 if composer:

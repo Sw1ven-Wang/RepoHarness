@@ -17,7 +17,7 @@ class Broker:
     def __init__(self,store,runtime,sandbox,provider=None,faults=None):
         self.store,self.runtime,self.sandbox,self.provider=store,runtime,sandbox,provider
         self.faults=faults or Faults();self.mcp={}
-        self.web_search_client=None
+        self.web_search_backend=None
         self.progress=ProcessProgress(store,runtime)
     def available_tools(self,run):
         names=set(SCHEMAS)
@@ -34,7 +34,7 @@ class Broker:
             names-={'process.start','process.status','process.stop'}
         return names
     def web_search_enabled(self,run):
-        return (self.web_search_client is not None and run['data']['visibility']=='DEV'
+        return (self.web_search_backend is not None and run['data']['visibility']=='DEV'
                 and not run['data'].get('benchmark_allocation'))
     def register_call(self,run_id,turn_id,call):
         if call.name=='web.search' and not self.web_search_enabled(self.runtime.run(run_id)):
@@ -321,11 +321,10 @@ class Broker:
         run=self.runtime.run(req.run_id);ws=self.runtime.workspace(run);a=req.arguments;n=req.tool_name
         if n=='web.search':
             if not self.web_search_enabled(run):raise RepoError('WEB_SEARCH_DISABLED')
-            from .web_search import search_web
             remaining=self.runtime.remaining_seconds(req.run_id)
             if remaining<=0:raise RepoError('BUDGET_EXHAUSTED','wall_seconds')
             try:
-                return await asyncio.wait_for(search_web(self.web_search_client,a['query'],min(45,remaining)),remaining)
+                return await asyncio.wait_for(self.web_search_backend(a['query'],min(45,remaining)),remaining)
             except TimeoutError:
                 raise RepoError('WEB_SEARCH_TIMEOUT') from None
         if n=='benchmark.self_test':
