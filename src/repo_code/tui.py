@@ -23,6 +23,9 @@ def safe_text(value):
 class Terminal:
     def __init__(self, args):
         self.args = args
+        self.defaults = {key: getattr(args, key) for key in
+                         ('model', 'reasoning_effort', 'allow_write', 'allow_process')}
+        self.history_page = 0
         self.current = None
         self.waiting = False
         self.model = None
@@ -195,7 +198,13 @@ class Terminal:
         if command == '/permissions':
             if len(params) != 1 or params[0] not in APPROVAL_MODES:
                 print(self.status_line())
+                flags = self.defaults['allow_write'], self.defaults['allow_process']
+                mode = next(name for name, value in APPROVAL_MODES.items() if value == flags)
+                print('新会话默认权限 ·', mode)
                 print('/permissions ask（逐次审批） · write（写入） · process（进程） · auto（写入和进程）')
+                return
+            if self.current and self.view_only:
+                print('只读会话无法更改权限。')
                 return
             write, process = APPROVAL_MODES[params[0]]
             if self.current:
@@ -203,7 +212,9 @@ class Terminal:
                 args.command, args.run_id = 'permissions', self.current
                 args.allow_write, args.allow_process = write, process
                 await dispatch(args)
+            self.defaults.update(allow_write=write, allow_process=process)
             self.args.allow_write, self.args.allow_process = write, process
+            print('权限用于当前会话和随后新建的会话。')
             print(self.status_line())
             if self.pending_key:
                 print('已显示的请求仍等你 /approve 或 /deny；新设置用于后续调用。')
@@ -225,7 +236,7 @@ class Terminal:
             if self.args.provider == 'scripted':
                 print('scripted 使用离线脚本。请用模型 Provider 启动后选择模型。')
                 return
-            self.args.model = value
+            self.args.model = self.defaults['model'] = value
         else:
             if value not in ('default', *EFFORTS):
                 print('可用强度 · default | ' + ' | '.join(EFFORTS))
@@ -233,40 +244,91 @@ class Terminal:
             if value != 'default' and self.args.provider not in {'openai','deepseek','chatgpt-plan'}:
                 print('当前 Provider 适配器不支持思考强度参数。')
                 return
-            self.args.reasoning_effort = None if value == 'default' else value
+            self.args.reasoning_effort = self.defaults['reasoning_effort'] = None if value == 'default' else value
         print(self.status_line())
 
     def render_history(self, store):
         if self.interactive:
             print('\033[2J\033[H', end='')
         print(self.accent('会话') + ' · ' + safe_text(self.current))
-        messages = store.messages(self.current)
-        turns = [i for i, msg in enumerate(messages) if msg['role'] == 'user']
-        if self.current in self.folded and len(turns) > 1:
-            print(f'▸ 已折叠 {len(turns) - 1} 轮历史 · /history 展开')
-            messages = messages[turns[-1]:]
-        hidden_calls = 0
-        for msg in messages:
-            if msg['role'] in {'assistant', 'user'}:
-                if msg.get('content'):
-                    print(('❯ ' if msg['role'] == 'user' else '● ') + safe_text(msg['content']))
-                for call in msg.get('tool_calls', []):
-                    if self.current in self.folded:
+        folded = self.current in self.folded
+        with contextlib.closing(store.connect()) as conn:
+            turns = [row[0] for row in conn.execute("""
+                SELECT id FROM messages WHERE run_id=? AND json_extract(data,'$.role')='user'
+                ORDER BY id DESC
+            """, (self.current,))]
+            size = 1 if folded else 5
+            self.history_page = min(self.history_page, max(0, (len(turns) - 1) // size))
+            offset = self.history_page * size
+            start = turns[min(len(turns) - 1, offset + size - 1)] if turns else 0
+            stop = turns[offset - 1] if offset else 2**63 - 1
+            if folded and len(turns) > 1:
+                print(f'▸ 已折叠 {len(turns) - 1} 轮历史 · /history 展开')
+            hidden_calls = 0
+            for row in conn.execute("""
+                SELECT m.id,json_extract(m.data,'$.role') role,
+                       CASE WHEN json_extract(m.data,'$.role') IN ('user','assistant')
+                            THEN json_extract(m.data,'$.content') END content,
+                       json_extract(o.request,'$.tool_name') tool
+                FROM messages m LEFT JOIN operations o ON o.id=m.operation_id AND o.run_id=m.run_id
+                WHERE m.run_id=? AND m.id>=? AND m.id<? ORDER BY m.id
+            """, (self.current, start, stop)):
+                if row['content']:
+                    print(('❯ ' if row['role'] == 'user' else '● ') + safe_text(row['content']))
+                if row['role'] == 'tool':
+                    if folded:
                         hidden_calls += 1
                     else:
-                        print('  ⎿  ' + safe_text(call['name']))
+                        print(f"  ⎿  {safe_text(row['tool'] or '工具')} · /tool {row['id']}")
         if hidden_calls:
             print(f'▸ 已折叠 {hidden_calls} 次工具调用 · /history 展开')
-        if self.current in self.folded and len(turns) <= 1 and not hidden_calls:
-            print('仅有当前轮 · /history 展开')
+        if not folded and len(turns) > size:
+            print(f'历史页 {self.history_page + 1}/{(len(turns) + size - 1) // size} · /history older 或 newer')
+
+    def show_tool(self, params):
+        if not self.current or len(params) not in (1, 2) or any(
+                not (x.isascii() and x.isdigit() and 0 < len(x) <= 18 and int(x) > 0) for x in params):
+            print('用法 · /tool 记录编号 [页码]')
+            return
+        with contextlib.closing(Store(self.args.state_root).connect()) as conn:
+            row = conn.execute("""
+                SELECT o.request,o.state,json_extract(m.data,'$.content') result
+                FROM messages m LEFT JOIN operations o ON o.id=m.operation_id AND o.run_id=m.run_id
+                WHERE m.run_id=? AND m.id=? AND json_extract(m.data,'$.role')='tool'
+            """, (self.current, int(params[0]))).fetchone()
+        if not row:
+            print('当前会话没有这条工具记录。')
+            return
+        request = json.loads(row['request'] or '{}')
+        try:
+            result = json.loads(row['result'])
+        except (TypeError, ValueError):
+            result = row['result']
+        print(safe_text(request.get('tool_name', '工具')), '·', safe_text(row['state'] or ''))
+        if isinstance(result, dict):
+            for field in ('exit_code', 'code', 'stderr'):
+                if field in result and result[field] != '':
+                    print(field, safe_text(str(result[field])[:240]))
+        details = safe_text(json.dumps({'arguments': request.get('arguments'), 'result': result},
+                                       indent=2, ensure_ascii=False))
+        limit = 2000
+        pages = max(1, (len(details) + limit - 1) // limit)
+        page = min(int(params[1]) if len(params) == 2 else 1, pages)
+        print(details[(page - 1) * limit:page * limit])
+        if pages > 1:
+            print(f'第 {page}/{pages} 页 · /tool {params[0]} 页码')
 
     async def session_command(self, command, params, dispatch):
         store = Store(self.args.state_root)
         if command == '/history':
-            if not self.current or len(params) > 1 or params and params[0] not in {'fold', 'expand'}:
-                print('先选择会话。用法 · /history [fold|expand]')
+            if not self.current or len(params) > 1 or params and params[0] not in {'fold', 'expand', 'older', 'newer'}:
+                print('先选择会话。用法 · /history [fold|expand|older|newer]')
                 return
             fold = params == ['fold'] if params else self.current not in self.folded
+            if params in (['older'], ['newer']):
+                self.history_page = max(0, self.history_page + (1 if params == ['older'] else -1))
+            else:
+                self.history_page = 0
             if fold:
                 self.folded.add(self.current)
             else:
@@ -278,11 +340,15 @@ class Terminal:
 
         with contextlib.closing(store.connect()) as conn:
             rows = conn.execute("""
-                SELECT id, state, json_extract(data,'$.goal') AS title FROM runs
+                SELECT r.id, r.state, json_extract(r.data,'$.goal') AS title,
+                       (SELECT substr(json_extract(m.data,'$.content'),1,64) FROM messages m
+                        WHERE m.run_id=r.id AND json_extract(m.data,'$.role') IN ('user','assistant')
+                        AND json_extract(m.data,'$.content')!='' ORDER BY m.id DESC LIMIT 1) preview
+                FROM runs r
                 WHERE json_extract(data,'$.visibility')='DEV'
                   AND (json_extract(data,'$.manifest.conversation_mode')=1
                        OR json_extract(data,'$.manifest.interactive_help')=1)
-                ORDER BY rowid DESC
+                ORDER BY (SELECT max(sequence) FROM events WHERE run_id=r.id) DESC, r.rowid DESC
             """).fetchall()
         if not params:
             self.session_ids = [row['id'] for row in rows]
@@ -290,6 +356,8 @@ class Terminal:
             for index, row in enumerate(rows, 1):
                 marker = '●' if row['id'] == self.current else ' '
                 print(f"{marker} {index}  {safe_text(' '.join(row['title'].split())[:64])} · {row['state']}")
+                if row['preview']:
+                    print('     ' + safe_text(' '.join(row['preview'].split())))
             print('输入 /sessions 编号 切换' if rows else '暂无会话。输入目标开始。')
             return
         target = params[0]
@@ -303,6 +371,7 @@ class Terminal:
             row = conn.execute('SELECT state,data FROM runs WHERE id=?', (target,)).fetchone()
             cursor = conn.execute('SELECT MAX(sequence) FROM events WHERE run_id=?', (target,)).fetchone()[0]
         data = json.loads(row['data'])
+        self.history_page = 0
         self.current, self.waiting, self.pending_key = target, False, None
         self.view_only = True
         self.model = self.session_models.get(target)
@@ -315,6 +384,11 @@ class Terminal:
             if args.provider != 'scripted':
                 args.model = config.get('model')
             args.reasoning_effort = config.get('reasoning_effort')
+            args.max_output_tokens = config.get('max_tokens')
+            args.temperature = config.get('temperature')
+            args.thinking = config.get('thinking')
+            if args.provider == 'openai':
+                args.openai_api = config.get('wire_protocol', 'chat-completions')
             args.command, args.run_id = 'attach', target
             def selected(result):
                 self.waiting = result['state'] == 'WAITING_USER'
@@ -354,6 +428,9 @@ class Terminal:
             args.run_id, args.goal = self.current, line
         else:
             command, *params = line.split()
+            if command == '/tool':
+                self.show_tool(params)
+                return
             if command in {'/sessions', '/history'}:
                 await self.session_command(command, params, dispatch)
                 return
@@ -361,6 +438,9 @@ class Terminal:
                 await self.settings(command, params, dispatch)
                 return
             if command == '/new' and not params:
+                for key, value in self.defaults.items():
+                    setattr(self.args, key, value)
+                self.history_page = 0
                 self.current, self.model, self.waiting = None, None, False
                 self.pending_key = None
                 self.view_only = False

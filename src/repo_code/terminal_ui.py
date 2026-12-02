@@ -28,6 +28,7 @@ COMMANDS = {
     '/help': '查看快捷键和命令',
     '/new': '开始新任务',
     '/sessions': '列出会话，输入 /sessions 编号 切换',
+    '/tool': '查看工具参数、执行结果和退出码',
     '/history': '折叠或展开当前会话的历史',
     '/runs': '列出运行记录',
     '/resume': '恢复运行',
@@ -117,7 +118,7 @@ class Composer:
                 return [(f'/sessions {i}', title) for i, title in enumerate(sessions, 1)
                         if str(i).startswith(prefix)][:8]
             if space and command == '/history':
-                return [(f'/history {value}', label) for value, label in [('fold','折叠'), ('expand','展开')]
+                return [(f'/history {value}', label) for value, label in [('fold','折叠'), ('expand','展开'), ('older','更早'), ('newer','更新')]
                         if value.startswith(prefix)]
             if space and command in {'/effort','/permissions'}:
                 choices = ('default', *EFFORTS) if command == '/effort' else APPROVAL_MODES

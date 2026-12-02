@@ -178,6 +178,20 @@ async def dispatch(args, *, output=output, terminal=None):
     if args.command=='demo':
         from .demo import run_demo
         output(await run_demo(args.state_root,args.output,args.sandbox,args.image));return 0
+    memory_path = args.memory_profile
+    compact_mode = args.context_compaction
+    compact_profile = None
+    continuing = terminal and args.command in {'attach', 'resume', 'turn', 'resolve_approval'}
+    if continuing:
+        from .storage import Store
+        from .runtime import Runtime
+        saved = Runtime(Store(args.state_root), None).run(args.run_id)['data']
+        if saved['manifest'].get('memory_schema_version') != 2:
+            memory_path = None
+        compact = saved['manifest'].get('context_compaction') or {}
+        compact_mode, compact_profile = compact.get('mode', 'legacy'), compact.get('profile')
+    elif args.live_compact_profile:
+        compact_profile = load(args.live_compact_profile)
     if terminal and args.command in {'turn','resolve_approval'} and terminal.model is not None:
         model = terminal.model
     elif terminal and args.command == 'attach' and args.run_id in terminal.session_models:
@@ -191,12 +205,19 @@ async def dispatch(args, *, output=output, terminal=None):
     if getattr(args,'stream',False):
         on_delta = lambda text: print(text,end='',file=sys.stderr,flush=True)
     app=RepoCode(args.state_root,model,args.sandbox,args.image,on_delta=on_delta,
-                 memory_profile=load(args.memory_profile) if args.memory_profile else None,
-                 context_compaction=args.context_compaction,
-                 live_compact_profile=load(args.live_compact_profile) if args.live_compact_profile else None)
+                 memory_profile=load(memory_path) if memory_path else None,
+                 context_compaction=compact_mode, live_compact_profile=compact_profile)
     mcp_servers=[]
     try:
         cmd=args.command
+        if continuing:
+            app.check_run_configuration(args.run_id)
+            try:
+                app.releases.get(saved['manifest']['release_digest'])
+            except RepoError as exc:
+                if exc.code == 'WORKER_ENVIRONMENT_CHANGED':
+                    raise RepoError(exc.code, '此会话固定了原运行环境，请在原版本终端继续。新版仍可查看历史。') from None
+                raise
         if args.web_search or args.search_provider:
             from .web_search import configure_search
             app.broker.web_search_backend=configure_search(args.search_provider or 'openai',args.provider,model)
@@ -241,9 +262,6 @@ async def dispatch(args, *, output=output, terminal=None):
             run_id=args.run_id
             if terminal:
                 saved=app.runtime.run(run_id)
-                from .providers import model_configuration
-                if saved['data']['model_config'] != model_configuration(model):
-                    raise RepoError('RUN_MODEL_CONFIGURATION_CHANGED','请先用 /new、/model 和 /effort 选择该任务原有的模型配置，再 /resume。')
                 auth=saved['data']['authorization']
                 terminal.args.allow_write=auth.get('workspace_write',False)
                 terminal.args.allow_process=auth.get('process',False)
@@ -266,6 +284,7 @@ async def dispatch(args, *, output=output, terminal=None):
             return 0
         if cmd=='resolve_approval':
             run_id=args.run_id
+            app.broker.get(args.operation_key, run_id)
             app.broker.approve(args.operation_key,not args.deny,allow_file=args.allow_file)
             terminal.pending_key=None
         if cmd in {'run','resume','turn','resolve_approval'}:

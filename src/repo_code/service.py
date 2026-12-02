@@ -38,21 +38,30 @@ class RepoCode:
     def submit_turn(self,run_id,turn_id,text):
         from .util import execution_lock
         with execution_lock(self.store.root/'executor_locks'/(run_id+'.lock')):
+            data = self.check_run_configuration(run_id)
+            self.releases.get(data['manifest']['release_digest'])
             return self.runtime.submit_turn(run_id,turn_id,text)
     def finish_conversation(self,run_id):
         from .util import execution_lock
         with execution_lock(self.store.root/'executor_locks'/(run_id+'.lock')):
             return self.runtime.finish_conversation(run_id)
+    def check_run_configuration(self, run_id):
+        from .util import RepoError
+        data = self.runtime.run(run_id)['data']
+        manifest = data['manifest']
+        if manifest.get('context_compaction') != self.context_compaction:
+            raise RepoError('RUN_CONTEXT_COMPACTION_CHANGED', 'Resume with the original context compaction mode and profile')
+        if manifest.get('memory_schema_version') == 2 and (
+                self.memory is None or self.memory.profile_digest != manifest['memory_profile_digest']):
+            raise RepoError('RUN_MEMORY_CONFIGURATION_CHANGED', '请使用原会话的 --memory-profile 继续。')
+        if data.get('model_config') != model_configuration(self.agent.provider):
+            raise RepoError('RUN_MODEL_CONFIGURATION_CHANGED', '请使用原会话的模型服务、端点和推理配置继续。')
+        return data
+
     async def execute(self,run_id,expose_control=False):
-        from .util import execution_lock,RepoError
+        from .util import execution_lock
         with execution_lock(self.store.root/"executor_locks"/(run_id+".lock")):
-            manifest=self.runtime.run(run_id)["data"]
-            if manifest['manifest'].get('context_compaction')!=self.context_compaction:
-                raise RepoError('RUN_CONTEXT_COMPACTION_CHANGED','Resume with the original context compaction mode and profile')
-            if manifest["manifest"].get("memory_schema_version")==2 and (self.memory is None or self.memory.profile_digest!=manifest["manifest"]["memory_profile_digest"]):
-                raise RepoError("RUN_MEMORY_CONFIGURATION_CHANGED")
-            supplied=model_configuration(self.agent.provider)
-            if manifest.get("model_config")!=supplied:raise RepoError("RUN_MODEL_CONFIGURATION_CHANGED","Resume with the original provider/model configuration")
+            manifest = self.check_run_configuration(run_id)
             try:result=await self._execute_owned(run_id,expose_control)
             finally:
                 from .models import TERMINAL

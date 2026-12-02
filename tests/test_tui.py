@@ -223,3 +223,91 @@ async def test_switch_session_fold_and_continue(tmp_path, capsys):
     reopened = Terminal(args)
     await reopened.submit('/sessions ' + first, dispatch)
     assert reopened.current == first and reopened.waiting
+
+
+@pytest.mark.asyncio
+async def test_reopen_legacy_with_live_defaults_and_approve(tmp_path):
+    from repo_code.cli import dispatch, parser
+    from repo_code.tui import Terminal
+    from repo_code.util import RepoError
+
+    project = tmp_path / 'project'
+    project.mkdir()
+    script = tmp_path / 'script'
+    script.write_text(json.dumps([{'tool_calls': [{'id': 'create', 'name': 'create',
+                                   'arguments': {'path': 'note', 'content': 'ok'}}]}]))
+    common = ['--script', str(script), '--state-root', str(tmp_path / 'state'), '--sandbox', 'local']
+    old = Terminal(parser().parse_args(common + ['tui', '--workspace', str(project)]))
+    await old.submit('Create note', dispatch)
+    rid = old.current
+    script.write_text(json.dumps([{'text': 'Created'}, {'text': 'Continued'}, {'text': 'New run'}]))
+    term = Terminal(parser().parse_args(common + ['--context-compaction', 'live-additive',
+                            'tui', '--workspace', str(project), '--allow-write', '--allow-process']))
+    await term.submit('/sessions ' + rid, dispatch)
+    assert term.pending_key and not term.args.allow_write
+    store = Store(term.args.state_root)
+    term.model.model = 'incompatible'
+    with pytest.raises(RepoError) as rejected:
+        await term.submit('/approve', dispatch)
+    assert rejected.value.code == 'RUN_MODEL_CONFIGURATION_CHANGED'
+    with store.connect() as conn:
+        assert conn.execute('SELECT state FROM operations WHERE op_key=?', (term.pending_key,)).fetchone()[0] == 'WAITING_APPROVAL'
+    del term.model.model
+    await term.submit('/approve', dispatch)
+    assert term.waiting and (store.root / 'workspaces' / rid / 'note').read_text() == 'ok'
+    before = store.messages(rid)
+    term.model.model = 'incompatible'
+    with pytest.raises(RepoError):
+        await term.submit('rejected', dispatch)
+    assert store.messages(rid) == before
+    with store.connect() as conn:
+        assert conn.execute('SELECT state FROM runs WHERE id=?', (rid,)).fetchone()[0] == 'WAITING_USER'
+    del term.model.model
+    await term.submit('Follow up', dispatch)
+    assert term.waiting and term.current == rid
+    await term.submit('/new', dispatch)
+    assert term.args.allow_write and term.args.allow_process
+    await term.submit('New task', dispatch)
+    with store.connect() as conn:
+        assert json.loads(conn.execute('SELECT data FROM runs WHERE id=?', (term.current,)).fetchone()[0])['manifest']['context_compaction']['mode'] == 'live-additive'
+
+
+@pytest.mark.asyncio
+async def test_recent_sessions_history_pages_and_tool_details(tmp_path, capsys):
+    from repo_code.cli import dispatch, parser
+    from repo_code.tui import Terminal
+
+    workspace = tmp_path / 'project'
+    workspace.mkdir()
+    script = tmp_path / 'script'
+    script.write_text(json.dumps([
+        {'tool_calls': [{'id': 'check', 'name': 'process.run',
+                         'arguments': {'argv': ['python', '-c', 'print(1234)']}}]},
+        *[{'text': 'OK'} for _ in range(7)],
+    ]))
+    term = Terminal(parser().parse_args(['--sandbox', 'local', '--state-root', str(tmp_path / 'state'),
+                        '--script', str(script), 'tui', '--allow-process', '--workspace', str(workspace)]))
+    await term.submit('Page one', dispatch)
+    first = term.current
+    for n in range(5):
+        await term.submit(f'Follow up {n}', dispatch)
+    capsys.readouterr()
+    await term.submit('/history expand', dispatch)
+    output = capsys.readouterr().out
+    assert '历史页 1/2' in output and 'Page one' not in output
+    await term.submit('/history older', dispatch)
+    output = capsys.readouterr().out
+    assert 'Page one' in output and 'process.run · /tool' in output
+    import re
+    detail = '/tool ' + re.search(r'process.run · /tool (\d+)', output)[1]
+    await term.submit(detail, dispatch)
+    output = capsys.readouterr().out
+    assert 'print(1234)' in output and 'exit_code 0' in output
+    await term.submit('/new', dispatch)
+    await term.submit('Separate task', dispatch)
+    await term.submit(detail, dispatch)
+    assert '当前会话没有这条工具记录' in capsys.readouterr().out
+    await term.submit('/sessions ' + first, dispatch)
+    await term.submit('Latest activity', dispatch)
+    await term.submit('/sessions', dispatch)
+    assert term.session_ids[0] == first
