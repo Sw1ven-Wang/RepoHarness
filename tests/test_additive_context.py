@@ -267,3 +267,16 @@ async def test_no_trigger_preserves_baseline_request(tmp_path,monkeypatch):
     after=e.build(rid,[],{'max_tokens':60000,'reserve_tokens':1024})
     assert before==after
     assert not app.store.get('projection',rid)['live_compact']['cuts']
+
+
+def test_known_responses_group_requires_matching_calls_and_known_fields():
+    from repo_code.context import known_responses_group
+
+    message = {'role': 'assistant', 'native_blocks': [
+        {'type': 'reasoning'}, {'type': 'function_call', 'call_id': 'call1'}],
+        'tool_calls': [{'id': 'call1'}]}
+    result = {'role': 'tool', 'tool_call_id': 'call1', 'content': 'ok'}
+    assert known_responses_group([message, result])
+    assert not known_responses_group([{**message, 'tool_calls': []}, result])
+    assert not known_responses_group([{**message, 'new_protocol_field': 'opaque'}, result])
+    assert not known_responses_group([{**message, 'native_blocks': [{'type': 'unknown'}]}, result])

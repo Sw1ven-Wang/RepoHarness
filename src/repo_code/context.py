@@ -36,6 +36,22 @@ def groups(messages):
     return result
 
 
+def known_responses_group(group):
+    """Recognize complete host Responses groups whose tool bodies can be projected."""
+    first = group[0]
+    blocks = first.get('native_blocks')
+    if first.get('role') != 'assistant' or not isinstance(blocks, list) or not blocks:
+        return False
+    if not all(isinstance(block, dict) and block.get('type') in {'message', 'reasoning', 'function_call'}
+               for block in blocks):
+        return False
+    from .live_compact import protocol_supported
+    if not protocol_supported([{**first, 'native_blocks': []}, *group[1:]], True):
+        return False
+    calls = [block.get('call_id') for block in blocks if block['type'] == 'function_call']
+    return calls == [call['id'] for call in first.get('tool_calls', [])]
+
+
 def mandatory_native_group(group):
     # Native reasoning cannot be replaced by a semantic archive summary in
     # either arm. Owned tool bodies may still use _bounded_group projections.
@@ -73,7 +89,9 @@ class ContextEngine:
         Unarchived/unknown protocol fields remain mandatory. Raw history and
         versioned observations are never replaced by these display projections.
         """
-        if any(m.get('native_blocks') for m in group):return group
+        if any(m.get('native_blocks') for m in group) and not (
+                getattr(self.provider, 'wire_protocol', None) == 'responses' and known_responses_group(group)):
+            return group
         projected=[];count=sum(m['role']=='tool' for m in group)
         limit=max(32,allowance//max(1,count)-200)
         for message in group:
@@ -182,8 +200,13 @@ class ContextEngine:
             from .live_compact import protocol_supported
             tool_positions=[i for i,g in enumerate(all_groups) if g and g[0].get('tool_calls')]
             required.update(id(all_groups[i]) for i in tool_positions[-recent:])
-            for g in all_groups:
-                if not protocol_supported(g,True):required.add(id(g))
+            for index, g in enumerate(all_groups):
+                # Completed earlier turns can be archived as whole groups. Keep
+                # native reasoning and tool pairs intact throughout the active turn.
+                archived_turn = (active_index is not None and index < active_index
+                                 and getattr(self.provider, 'wire_protocol', None) == 'responses'
+                                 and known_responses_group(g))
+                if not archived_turn and not protocol_supported(g,True):required.add(id(g))
                 for msg in g:
                     if msg['role']!='tool':continue
                     try:body=json.loads(msg.get('content',''))
