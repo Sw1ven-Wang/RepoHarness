@@ -478,3 +478,26 @@ async def test_native_agent_owns_edit_verification_and_memory(app, source, contr
     assert 'return 0' in (source/'main.py').read_text()  # Edits stay in the native task copy.
     assert api.requests[1]['input'][-1]['type'] == 'function_call_output'
     assert all(req['store'] is False for req in api.requests)
+
+
+@pytest.mark.asyncio
+async def test_platform_high_effort_tool_roundtrip():
+    from repo_code.chatgpt_provider import OpenAIResponsesProvider
+
+    function = call()
+    del function['namespace']
+    reasoning = {'type': 'reasoning', 'summary': [], 'encrypted_content': 'opaque'}
+    api = API(Stream([done([reasoning, function])]), Stream([done()]))
+    provider = OpenAIResponsesProvider('model', client=api, reasoning_effort='high')
+    reply = await provider.complete('system', [], TOOLS)
+    assert reply.tool_calls[0].name == 'process.run'
+    await provider.complete('system', [
+        {'role': 'assistant', 'native_blocks': reply.native_blocks},
+        {'role': 'tool', 'tool_call_id': 'call_1', 'content': 'tool result'},
+    ], TOOLS)
+    for request in api.requests:
+        assert request['reasoning'] == {'effort': 'high'}
+        assert request['tools'][0]['type'] == 'function'
+        assert request['include'] == ['reasoning.encrypted_content']
+    assert api.requests[1]['input'] == [
+        reasoning, function, {'type': 'function_call_output', 'call_id': 'call_1', 'output': 'tool result'}]

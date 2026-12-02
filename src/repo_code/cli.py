@@ -27,6 +27,13 @@ def provider(args):
         if unsupported:raise RepoError('CHATGPT_UNSUPPORTED_OPTION','Unsupported with chatgpt-plan: '+', '.join('--'+x.replace('_','-') for x in unsupported))
         return ChatGPTPlanProvider(args.model or 'catalog-only',auth_root(args),reasoning_effort=args.reasoning_effort)
     cls=OpenAIProvider if args.provider=='openai' else AnthropicProvider
+    endpoint = args.base_url or os.getenv('OPENAI_BASE_URL') or 'https://api.openai.com/v1'
+    platform_default = endpoint.rstrip('/') == 'https://api.openai.com/v1' and not args.thinking
+    if args.provider == 'openai' and (args.openai_api == 'responses' or (args.openai_api is None and platform_default)):
+        from .chatgpt_provider import OpenAIResponsesProvider
+        if args.thinking:
+            raise RepoError('UNSUPPORTED_THINKING_MODE', 'Use --reasoning-effort with Responses.')
+        cls = OpenAIResponsesProvider
     if args.provider=='deepseek':cls=OpenAIProvider
     options={'model':args.model or 'catalog-only','base_url':args.base_url}
     if args.provider=='deepseek':options.update(base_url=args.base_url or 'https://api.deepseek.com',api_key_env=args.api_key_env or 'DEEPSEEK_API_KEY_REPO')
@@ -53,6 +60,8 @@ def parser():
     p.add_argument('--model');p.add_argument('--base-url');p.add_argument('--api-key-env');p.add_argument('--script',type=Path)
     from .providers import EFFORTS
     p.add_argument('--reasoning-effort',choices=EFFORTS)
+    p.add_argument('--openai-api', choices=['responses', 'chat-completions'],
+                   help='OpenAI API protocol (default: Responses for OpenAI, Chat Completions for custom endpoints)')
     p.add_argument('--thinking',choices=['enabled','disabled'])
     p.add_argument('--max-output-tokens',type=int)
     p.add_argument('--temperature',type=float)
