@@ -9,6 +9,7 @@ import sys
 import time
 
 from .terminal_ui import APPROVAL_MODES, COMMANDS, EFFORTS, Composer, welcome
+from .storage import Store
 from .util import RepoError
 
 
@@ -28,6 +29,11 @@ class Terminal:
         self.pending_key = None
         self.file_approval = False
         self.cursors = {}
+        self.session_ids = []
+        self.session_choices = []
+        self.session_models = {}
+        self.folded = set()
+        self.view_only = False
         self.streaming = False
         self.interactive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM') != 'dumb'
         self.busy = False
@@ -56,6 +62,8 @@ class Terminal:
     async def execute(self, app, run_id):
         self.pending_key = None
         self.current = run_id
+        self.view_only = False
+        self.session_models[run_id] = self.model
         start = time.monotonic()
         if not self.interactive:
             print('✻ 处理中…', flush=True)
@@ -95,11 +103,11 @@ class Terminal:
                 await asyncio.gather(task, return_exceptions=True)
             self.end_stream()
 
-    def show_approval(self, app, result):
+    def show_approval(self, store, result):
         self.pending_key = None
         if result['state'] != 'WAITING_APPROVAL':
             return
-        with contextlib.closing(app.store.connect()) as conn:
+        with contextlib.closing(store.connect()) as conn:
             row = conn.execute(
                 "SELECT op_key,request FROM operations WHERE run_id=? AND state='WAITING_APPROVAL' ORDER BY rowid LIMIT 1",
                 (result['run_id'],),
@@ -139,7 +147,7 @@ class Terminal:
         while True:
             try:
                 if composer:
-                    line = await composer.read(('file' if self.file_approval else True) if self.pending_key else False, self.status_line())
+                    line = await composer.read(('file' if self.file_approval else True) if self.pending_key else False, self.status_line(), self.session_choices)
                     if line:
                         print(self.accent('❯') + ' ' + safe_text(line))
                 else:
@@ -163,6 +171,8 @@ class Terminal:
                  '允许进程' if self.args.allow_process else '进程需审批']
         if self.args.web_search or self.args.search_provider:
             parts.append(f"联网搜索已开启（{self.args.search_provider or 'openai'}）")
+        if self.current:
+            parts.insert(0, '会话 ' + self.current[-8:])
         return ' · '.join(parts)
 
     async def settings(self, command, params, dispatch):
@@ -226,9 +236,100 @@ class Terminal:
             self.args.reasoning_effort = None if value == 'default' else value
         print(self.status_line())
 
+    def render_history(self, store):
+        if self.interactive:
+            print('\033[2J\033[H', end='')
+        print(self.accent('会话') + ' · ' + safe_text(self.current))
+        messages = store.messages(self.current)
+        turns = [i for i, msg in enumerate(messages) if msg['role'] == 'user']
+        if self.current in self.folded and len(turns) > 1:
+            print(f'▸ 已折叠 {len(turns) - 1} 轮历史 · /history 展开')
+            messages = messages[turns[-1]:]
+        hidden_calls = 0
+        for msg in messages:
+            if msg['role'] in {'assistant', 'user'}:
+                if msg.get('content'):
+                    print(('❯ ' if msg['role'] == 'user' else '● ') + safe_text(msg['content']))
+                for call in msg.get('tool_calls', []):
+                    if self.current in self.folded:
+                        hidden_calls += 1
+                    else:
+                        print('  ⎿  ' + safe_text(call['name']))
+        if hidden_calls:
+            print(f'▸ 已折叠 {hidden_calls} 次工具调用 · /history 展开')
+        if self.current in self.folded and len(turns) <= 1 and not hidden_calls:
+            print('仅有当前轮 · /history 展开')
+
+    async def session_command(self, command, params, dispatch):
+        store = Store(self.args.state_root)
+        if command == '/history':
+            if not self.current or len(params) > 1 or params and params[0] not in {'fold', 'expand'}:
+                print('先选择会话。用法 · /history [fold|expand]')
+                return
+            fold = params == ['fold'] if params else self.current not in self.folded
+            if fold:
+                self.folded.add(self.current)
+            else:
+                self.folded.discard(self.current)
+            self.render_history(store)
+            if self.pending_key:
+                self.show_approval(store, {'run_id': self.current, 'state': 'WAITING_APPROVAL'})
+            return
+
+        with contextlib.closing(store.connect()) as conn:
+            rows = conn.execute("""
+                SELECT id, state, json_extract(data,'$.goal') AS title FROM runs
+                WHERE json_extract(data,'$.visibility')='DEV'
+                  AND (json_extract(data,'$.manifest.conversation_mode')=1
+                       OR json_extract(data,'$.manifest.interactive_help')=1)
+                ORDER BY rowid DESC
+            """).fetchall()
+        if not params:
+            self.session_ids = [row['id'] for row in rows]
+            self.session_choices = [safe_text(' '.join(row['title'].split())[:40]) for row in rows]
+            for index, row in enumerate(rows, 1):
+                marker = '●' if row['id'] == self.current else ' '
+                print(f"{marker} {index}  {safe_text(' '.join(row['title'].split())[:64])} · {row['state']}")
+            print('输入 /sessions 编号 切换' if rows else '暂无会话。输入目标开始。')
+            return
+        target = params[0]
+        if len(params) == 1 and target.isascii() and target.isdigit() and len(target) < 10:
+            index = int(target) - 1
+            target = self.session_ids[index] if 0 <= index < len(self.session_ids) else ''
+        if len(params) != 1 or target not in {row['id'] for row in rows}:
+            print('找不到会话。输入 /sessions 查看编号。')
+            return
+        with contextlib.closing(store.connect()) as conn:
+            row = conn.execute('SELECT state,data FROM runs WHERE id=?', (target,)).fetchone()
+            cursor = conn.execute('SELECT MAX(sequence) FROM events WHERE run_id=?', (target,)).fetchone()[0]
+        data = json.loads(row['data'])
+        self.current, self.waiting, self.pending_key = target, False, None
+        self.view_only = True
+        self.model = self.session_models.get(target)
+        self.cursors[target] = cursor or 0
+        self.render_history(store)
+        print('状态 ·', row['state'])
+        if row['state'] in {'WAITING_USER', 'WAITING_APPROVAL'}:
+            args = argparse.Namespace(**vars(self.args))
+            config = data['model_config']
+            if args.provider != 'scripted':
+                args.model = config.get('model')
+            args.reasoning_effort = config.get('reasoning_effort')
+            args.command, args.run_id = 'attach', target
+            def selected(result):
+                self.waiting = result['state'] == 'WAITING_USER'
+                self.view_only = result['state'] not in {'WAITING_USER', 'WAITING_APPROVAL'}
+                self.args.model, self.args.reasoning_effort = args.model, args.reasoning_effort
+                if result.get('user_question'):
+                    print('需要你的意见 ·', safe_text(result['user_question']))
+            await dispatch(args, output=selected, terminal=self)
+        else:
+            print('输入 /new 开始新任务。')
+
     async def submit(self, line, dispatch):
         args = argparse.Namespace(**vars(self.args))
         def select_report(item):
+            self.view_only = False
             self.current = item['run_id']
             self.waiting = item['state'] == 'WAITING_USER'
             if item.get('user_question'):
@@ -243,6 +344,9 @@ class Terminal:
             print(HELP)
             return
         if not line.startswith('/'):
+            if self.view_only:
+                print('当前会话仅供查看。输入 /new 开始新任务，或 /resume 恢复。')
+                return
             if self.pending_key:
                 print('请先输入 /approve 或 /deny，或用 /new 开始新任务。')
                 return
@@ -250,12 +354,16 @@ class Terminal:
             args.run_id, args.goal = self.current, line
         else:
             command, *params = line.split()
+            if command in {'/sessions', '/history'}:
+                await self.session_command(command, params, dispatch)
+                return
             if command in {'/models','/model','/effort','/permissions'}:
                 await self.settings(command, params, dispatch)
                 return
             if command == '/new' and not params:
                 self.current, self.model, self.waiting = None, None, False
                 self.pending_key = None
+                self.view_only = False
                 print('新任务 · 输入目标开始。')
                 return
             if command == '/help' and not params:

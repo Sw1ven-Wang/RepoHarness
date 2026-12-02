@@ -185,3 +185,41 @@ async def test_model_effort_and_permission_settings(tmp_path):
     assert not data['authorization']['workspace_write'] and not data['authorization']['process']
     await term.submit('/permissions write', dispatch)
     assert args.allow_write and not args.allow_process
+
+
+@pytest.mark.asyncio
+async def test_switch_session_fold_and_continue(tmp_path, capsys):
+    from repo_code.cli import dispatch, parser
+    from repo_code.tui import Terminal
+
+    workspace = tmp_path / 'project'
+    workspace.mkdir()
+    script = tmp_path / 'answers.json'
+    script.write_text(json.dumps([{'text': 'First answer'}, {'text': 'Second answer'},
+                                  {'text': 'Third answer'}]))
+    args = parser().parse_args(['--sandbox', 'local', '--state-root', str(tmp_path / 'state'),
+                                '--script', str(script), 'tui', '--workspace', str(workspace)])
+    term = Terminal(args)
+    await term.submit('Original request', dispatch)
+    first = term.current
+    await term.submit('Follow up', dispatch)
+    await term.submit('/new', dispatch)
+    await term.submit('Separate project', dispatch)
+    second = term.current
+    await term.submit('/sessions', dispatch)
+    assert term.session_ids == [second, first]
+    await term.submit('/sessions 2', dispatch)
+    assert term.current == first and term.waiting
+    capsys.readouterr()
+    await term.submit('/history fold', dispatch)
+    folded = capsys.readouterr().out
+    assert '已折叠 1 轮' in folded and 'Follow up' in folded and 'Original request' not in folded
+    await term.submit('/history expand', dispatch)
+    assert 'Original request' in capsys.readouterr().out
+    await term.submit('Third request', dispatch)
+    store = Store(args.state_root)
+    assert any(m.get('content') == 'Third answer' for m in store.messages(first))
+    assert all(m.get('content') != 'Third request' for m in store.messages(second))
+    reopened = Terminal(args)
+    await reopened.submit('/sessions ' + first, dispatch)
+    assert reopened.current == first and reopened.waiting

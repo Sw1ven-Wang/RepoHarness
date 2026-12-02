@@ -27,6 +27,8 @@ COMMANDS = {
     '/permissions': '设置写入和进程的自动审批',
     '/help': '查看快捷键和命令',
     '/new': '开始新任务',
+    '/sessions': '列出会话，输入 /sessions 编号 切换',
+    '/history': '折叠或展开当前会话的历史',
     '/runs': '列出运行记录',
     '/resume': '恢复运行',
     '/report': '查看验收状态和用量',
@@ -77,8 +79,8 @@ def welcome(args, columns, accent):
         rows = [
             ('', ''),
             (' ▗▄▄▄▄▖ ', '开始工作'),
-            ('▟▛ ▪▪ ▜▙', '输入目标，或用 /resume 继续任务'),
-            (' ▝▀▀▀▀▘ ', '/diff 查看改动  ·  /report 查看状态'),
+            ('▟▛ ▪▪ ▜▙', '输入目标，或用 /sessions 切换会话'),
+            (' ▝▀▀▀▀▘ ', '/history 折叠历史  ·  /diff 查看改动'),
             (model, ''),
             (path, '? 快捷帮助'),
         ]
@@ -98,7 +100,7 @@ class Composer:
         self.history = InMemoryHistory()
         self.color = color
 
-    async def read(self, pending, permissions):
+    async def read(self, pending, permissions, sessions=()):
         keys = KeyBindings()
         buffer = Buffer(history=self.history, multiline=True)
         selected = 0
@@ -111,6 +113,12 @@ class Composer:
                     items.append(('/allow-file','本次任务允许写入此文件'))
                 return items
             command, space, prefix = buffer.text.partition(' ')
+            if space and command == '/sessions':
+                return [(f'/sessions {i}', title) for i, title in enumerate(sessions, 1)
+                        if str(i).startswith(prefix)][:8]
+            if space and command == '/history':
+                return [(f'/history {value}', label) for value, label in [('fold','折叠'), ('expand','展开')]
+                        if value.startswith(prefix)]
             if space and command in {'/effort','/permissions'}:
                 choices = ('default', *EFFORTS) if command == '/effort' else APPROVAL_MODES
                 return [(f'{command} {value}', '') for value in choices if value.startswith(prefix)]
