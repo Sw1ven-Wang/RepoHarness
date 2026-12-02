@@ -56,6 +56,18 @@ repo-code --state-root /absolute/path/to/private-state \
 
 原目录与 state-root 必须分离。模型说“完成”只会触发检查，不等于已经通过。真实模型使用显式的 Provider/模型 ID；API Key 从 Host 环境变量读取，不写入工作区或源码。用户需自行确认账号能力、可用模型与接口兼容性。
 
+## 终端交互界面
+
+安装后运行 `repo-code tui` 即可打开终端，默认工作区为当前目录。默认 Provider 是用于离线回放的 `scripted`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
+
+```bash
+repo-code --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/to/task
+```
+
+输入目标后可查看流式回复、工具完成事件与 Host 返回的状态。显示 `WAITING_USER` 时可在同一 Run 内追问，历史和预算持续保留。`/diff` 查看当前改动，`/report` 查看状态，`/runs` 列出运行。`/new` 切换到新任务，`/resume ID` 重新选择等待输入的对话或恢复可运行的任务，`/finish` 结束等待中的对话，`/quit` 退出界面。
+
+传入 `tui --contract PATH` 时，每次输入新目标都会按该验收合同启动任务。写入与进程权限分别通过 `--allow-write` 和 `--allow-process` 开启。沙箱、模型、状态目录与现有 CLI 共用配置。
+
 ## 开发和验证
 
 ```bash

@@ -64,8 +64,20 @@ def parser():
     auths.add_parser('status');auths.add_parser('logout')
     sub.add_parser('models',help='List models for the selected provider/account without inference')
     sub.add_parser('doctor');sub.add_parser('list');sub.add_parser('release-status')
-    run=sub.add_parser('run');run.add_argument('--workspace',type=Path,required=True);run.add_argument('--goal',required=True);run.add_argument('--contract',type=Path)
-    run.add_argument('--session-id');run.add_argument('--task-family')
+    run=sub.add_parser('run')
+    tui=sub.add_parser('tui',help='Interactive terminal workspace')
+    run.add_argument('--workspace',type=Path,required=True)
+    run.add_argument('--goal',required=True)
+    run.add_argument('--stream',action='store_true')
+    tui.add_argument('--workspace',type=Path,default=Path.cwd())
+    for entry in (run,tui):
+        entry.add_argument('--contract',type=Path)
+        entry.add_argument('--session-id')
+        entry.add_argument('--task-family')
+        entry.add_argument('--allow-write',action='store_true')
+        entry.add_argument('--allow-process',action='store_true')
+        entry.add_argument('--max-model-calls',type=int,default=30)
+        entry.add_argument('--wall-seconds',type=float,default=600)
     session=sub.add_parser('session',help='Host-owned advisory experience lifecycle; never publishes a Release')
     ss=session.add_subparsers(dest='session_action',required=True)
     sc=ss.add_parser('create');sc.add_argument('--scope',required=True);sc.add_argument('--ttl-seconds',type=float,default=86400)
@@ -76,7 +88,6 @@ def parser():
     sr=ss.add_parser('revoke');sr.add_argument('grant_id');sr.add_argument('--reason',required=True)
     for action in ['close','status']:
         sp=ss.add_parser(action);sp.add_argument('session_id')
-    run.add_argument('--allow-write',action='store_true');run.add_argument('--allow-process',action='store_true');run.add_argument('--max-model-calls',type=int,default=30);run.add_argument('--wall-seconds',type=float,default=600);run.add_argument('--stream',action='store_true')
     for name in ['resume','report','recover','diff','processes']:
         q=sub.add_parser(name);q.add_argument('run_id')
     control=sub.add_parser('control');control.add_argument('run_id');control.add_argument('action',choices=['cancel','pause','steer']);control.add_argument('--text',default='');control.add_argument('--classification',choices=['execution_only','contract_change'])
@@ -120,7 +131,10 @@ def parser():
     ma=sub.add_parser('maintenance');ma.add_argument('action',choices=['inspect','backup','restore','prune']);ma.add_argument('--destination',type=Path);ma.add_argument('--apply',action='store_true');ma.add_argument('--source',type=Path)
     return p
 
-async def dispatch(args):
+async def dispatch(args, *, output=output, terminal=None):
+    if args.command=='tui':
+        from .tui import Terminal
+        return await Terminal(args).interact(dispatch)
     if args.command=='auth':
         from .chatgpt_auth import ChatGPTAuth
         auth=ChatGPTAuth(auth_root(args))
@@ -152,11 +166,17 @@ async def dispatch(args):
     if args.command=='demo':
         from .demo import run_demo
         output(await run_demo(args.state_root,args.output,args.sandbox,args.image));return 0
-    model=provider(args)
+    if terminal and args.command == 'turn' and terminal.model is not None:
+        model = terminal.model
+    else:
+        model = provider(args)
     if args.command=='contract':
         draft=await draft_contract(model,args.goal,load(args.interface) if args.interface else None)
         atomic_write(args.output,json.dumps(draft.model_dump(mode='json'),ensure_ascii=False,indent=2).encode());output({'draft':str(args.output),'status':'REQUIRES_OPERATOR_REVIEW'});return 0
-    app=RepoCode(args.state_root,model,args.sandbox,args.image,on_delta=(lambda text:print(text,end='',file=sys.stderr,flush=True)) if getattr(args,'stream',False) else None,
+    on_delta = terminal.delta if terminal else None
+    if getattr(args,'stream',False):
+        on_delta = lambda text: print(text,end='',file=sys.stderr,flush=True)
+    app=RepoCode(args.state_root,model,args.sandbox,args.image,on_delta=on_delta,
                  memory_profile=load(args.memory_profile) if args.memory_profile else None,
                  context_compaction=args.context_compaction,
                  live_compact_profile=load(args.live_compact_profile) if args.live_compact_profile else None)
@@ -187,14 +207,38 @@ async def dispatch(args):
             return 0 if valid else 2
         if cmd=='run':
             contract=Contract.model_validate(load(args.contract)) if args.contract else None
-            r=app.new_task(args.goal,args.workspace,contract,Budget(model_calls=args.max_model_calls,wall_seconds=args.wall_seconds),args.allow_write,args.allow_process,session_id=args.session_id,task_family=args.task_family)
-            if args.mcp_config:
+            r=app.new_task(args.goal,args.workspace,contract,Budget(model_calls=args.max_model_calls,wall_seconds=args.wall_seconds),args.allow_write,args.allow_process,conversation=bool(terminal and not contract),session_id=args.session_id,task_family=args.task_family)
+            run_id=r['id']
+        if cmd=='resume':
+            run_id=args.run_id
+            if terminal and app.runtime.run(run_id)['state']=='WAITING_USER':
+                terminal.model=model
+                output(app.agent.report(run_id))
+                return 0
+            app.runtime.resume(run_id)
+        if cmd=='turn':
+            run_id=args.run_id
+            app.submit_turn(run_id,uid('turn-'),args.goal)
+        if cmd=='finish':
+            app.finish_conversation(args.run_id)
+            output(app.agent.report(args.run_id))
+            return 0
+        if cmd in {'run','resume','turn'}:
+            if terminal:
+                terminal.model=model
+            if args.mcp_config and (terminal or cmd=='run'):
                 from .mcp import MCPClient
                 for cfg in load(args.mcp_config)['servers']:
-                    server=MCPClient(app.sandbox,Path(cfg['root']),cfg['command'],r['id']);await server.start()
-                    app.broker.mcp[cfg['name']]=server;mcp_servers.append(server)
-            result=await app.execute(r['id'],expose_control=True);output(result);return 0 if result['state']=='SUCCEEDED' else 2
-        if cmd=='resume':app.runtime.resume(args.run_id);result=await app.execute(args.run_id,expose_control=True);output(result);return 0 if result['state']=='SUCCEEDED' else 2
+                    server=MCPClient(app.sandbox,Path(cfg['root']),cfg['command'],run_id)
+                    mcp_servers.append(server)
+                    await server.start()
+                    app.broker.mcp[cfg['name']]=server
+            if terminal:
+                result=await terminal.execute(app,run_id)
+            else:
+                result=await app.execute(run_id,expose_control=True)
+            output(result)
+            return 0 if result['state']=='SUCCEEDED' else 2
         if cmd=='list':
             with contextlib.closing(app.store.connect()) as conn:output([dict(r) for r in conn.execute('SELECT id,task_id,state,revision FROM runs ORDER BY rowid DESC')]);return 0
         if cmd=='confirm':
