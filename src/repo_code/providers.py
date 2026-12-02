@@ -8,6 +8,9 @@ from typing import Protocol
 from .models import Assistant, ToolCall
 from .util import RepoError, ProviderNotDispatched, redact
 
+EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh')
+
+
 class Provider(Protocol):
     async def complete(self,system: str,messages:list,tools:list,on_delta=None)->Assistant: ...
 

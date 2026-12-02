@@ -76,6 +76,8 @@ repo-code --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/t
 repocode --sandbox local --provider anthropic --model "$MODEL_ID" --search-provider brave tui
 ```
 
+在 TUI 输入 `/models` 查看服务端模型目录，`/model ID` 和 `/effort high` 设置模型与思考强度；`/effort default` 恢复服务默认值。已有 Run 固定模型配置，切换前先 `/new`。输入 `/permissions ask|write|process|auto` 切换当前任务及本终端后续新任务的写入、进程权限。`auto` 同时允许创建、编辑、补丁和进程执行；已展示的请求仍需处理一次。
+
 单文件创建或编辑的审批界面还支持 `/allow-file`，授权当前 Run 后续写入同一路径。遇到需求不清或重复失败时，交互任务可以暂停并显示具体问题；直接输入答复即可沿用原任务和预算继续。
 
 传入 `tui --contract PATH` 时，每次输入新目标都会按该验收合同启动任务。写入与进程权限分别通过 `--allow-write` 和 `--allow-process` 开启。沙箱、模型、状态目录与现有 CLI 共用配置。

@@ -51,7 +51,8 @@ def parser():
     p.add_argument('--provider',choices=['openai','deepseek','anthropic','chatgpt-plan','scripted'],default='scripted')
     p.add_argument('--auth-root',type=Path,help='Private ChatGPT OAuth store outside state and workspaces; or REPO_CODE_AUTH_ROOT')
     p.add_argument('--model');p.add_argument('--base-url');p.add_argument('--api-key-env');p.add_argument('--script',type=Path)
-    p.add_argument('--reasoning-effort',choices=['none','minimal','low','medium','high','xhigh'])
+    from .providers import EFFORTS
+    p.add_argument('--reasoning-effort',choices=EFFORTS)
     p.add_argument('--thinking',choices=['enabled','disabled'])
     p.add_argument('--max-output-tokens',type=int)
     p.add_argument('--temperature',type=float)
@@ -188,6 +189,17 @@ async def dispatch(args, *, output=output, terminal=None):
         if args.web_search or args.search_provider:
             from .web_search import configure_search
             app.broker.web_search_backend=configure_search(args.search_provider or 'openai',args.provider,model)
+        if cmd=='permissions':
+            with app.store.tx() as conn:
+                run=app.runtime.run(args.run_id,conn)
+                auth=run['data']['authorization']
+                auth.update(workspace_write=args.allow_write,process=args.allow_process)
+                if not args.allow_write:
+                    auth.pop('write_paths',None)
+                app.runtime.update(conn,run,data=run['data'])
+                app.store.emit(conn,args.run_id,'authorization.updated',
+                               {'workspace_write':args.allow_write,'process':args.allow_process},run['data']['visibility'])
+            return 0
         if cmd=='session':
             sessions=app.session_experiences();action=args.session_action
             if action=='create':output({'session_id':sessions.create(args.scope,ttl_seconds=args.ttl_seconds)})
@@ -216,6 +228,14 @@ async def dispatch(args, *, output=output, terminal=None):
             run_id=r['id']
         if cmd=='resume':
             run_id=args.run_id
+            if terminal:
+                saved=app.runtime.run(run_id)
+                from .providers import model_configuration
+                if saved['data']['model_config'] != model_configuration(model):
+                    raise RepoError('RUN_MODEL_CONFIGURATION_CHANGED','请先用 /new、/model 和 /effort 选择该任务原有的模型配置，再 /resume。')
+                auth=saved['data']['authorization']
+                terminal.args.allow_write=auth.get('workspace_write',False)
+                terminal.args.allow_process=auth.get('process',False)
             if terminal and app.runtime.run(run_id)['state'] in {'WAITING_USER','WAITING_APPROVAL'}:
                 terminal.model=model
                 result=app.agent.report(run_id)

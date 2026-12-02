@@ -8,7 +8,7 @@ import shutil
 import sys
 import time
 
-from .terminal_ui import COMMANDS, Composer, welcome
+from .terminal_ui import APPROVAL_MODES, COMMANDS, EFFORTS, Composer, welcome
 from .util import RepoError
 
 
@@ -136,16 +136,10 @@ class Terminal:
     async def interact(self, dispatch):
         welcome(self.args, shutil.get_terminal_size().columns, self.accent)
         composer = Composer(self.color) if self.interactive else None
-        permissions = '  ·  '.join([
-            '允许写入' if self.args.allow_write else '写入需审批',
-            '允许进程' if self.args.allow_process else '进程需审批',
-        ])
-        if self.args.web_search or self.args.search_provider:
-            permissions += f"  ·  联网搜索已开启（{self.args.search_provider or 'openai'}）"
         while True:
             try:
                 if composer:
-                    line = await composer.read(('file' if self.file_approval else True) if self.pending_key else False, permissions)
+                    line = await composer.read(('file' if self.file_approval else True) if self.pending_key else False, self.status_line())
                     if line:
                         print(self.accent('❯') + ' ' + safe_text(line))
                 else:
@@ -161,6 +155,76 @@ class Terminal:
             except (RepoError, ValueError, OSError) as exc:
                 self.end_stream()
                 print('错误 ·', safe_text(exc))
+
+    def status_line(self):
+        parts = [safe_text(self.args.model or self.args.provider),
+                 '思考 ' + (self.args.reasoning_effort or 'default'),
+                 '允许写入' if self.args.allow_write else '写入需审批',
+                 '允许进程' if self.args.allow_process else '进程需审批']
+        if self.args.web_search or self.args.search_provider:
+            parts.append(f"联网搜索已开启（{self.args.search_provider or 'openai'}）")
+        return ' · '.join(parts)
+
+    async def settings(self, command, params, dispatch):
+        if command == '/models':
+            if params:
+                print('用法 · /models')
+                return
+            args = argparse.Namespace(**vars(self.args))
+            args.command = 'models'
+            def catalog(value):
+                rows = value.get('data', []) if isinstance(value, dict) else value
+                for row in rows:
+                    print(safe_text(row.get('id') or row.get('slug', '')))
+            try:
+                await dispatch(args, output=catalog)
+            except Exception as exc:
+                print('模型列表读取失败 ·', safe_text(type(exc).__name__))
+            return
+
+        if command == '/permissions':
+            if len(params) != 1 or params[0] not in APPROVAL_MODES:
+                print(self.status_line())
+                print('/permissions ask（逐次审批） · write（写入） · process（进程） · auto（写入和进程）')
+                return
+            write, process = APPROVAL_MODES[params[0]]
+            if self.current:
+                args = argparse.Namespace(**vars(self.args))
+                args.command, args.run_id = 'permissions', self.current
+                args.allow_write, args.allow_process = write, process
+                await dispatch(args)
+            self.args.allow_write, self.args.allow_process = write, process
+            print(self.status_line())
+            if self.pending_key:
+                print('已显示的请求仍等你 /approve 或 /deny；新设置用于后续调用。')
+            return
+
+        if not params:
+            print(self.status_line())
+            print('/model 模型ID（/models 查看列表）' if command == '/model'
+                  else '/effort default | ' + ' | '.join(EFFORTS))
+            return
+        if len(params) != 1:
+            print('请输入一个设置值。')
+            return
+        if self.current:
+            print('当前 Run 已固定模型配置。先 /new，然后选择模型和思考强度。')
+            return
+        value = params[0]
+        if command == '/model':
+            if self.args.provider == 'scripted':
+                print('scripted 使用离线脚本。请用模型 Provider 启动后选择模型。')
+                return
+            self.args.model = value
+        else:
+            if value not in ('default', *EFFORTS):
+                print('可用强度 · default | ' + ' | '.join(EFFORTS))
+                return
+            if value != 'default' and self.args.provider not in {'openai','deepseek','chatgpt-plan'}:
+                print('当前 Provider 适配器不支持思考强度参数。')
+                return
+            self.args.reasoning_effort = None if value == 'default' else value
+        print(self.status_line())
 
     async def submit(self, line, dispatch):
         args = argparse.Namespace(**vars(self.args))
@@ -186,6 +250,9 @@ class Terminal:
             args.run_id, args.goal = self.current, line
         else:
             command, *params = line.split()
+            if command in {'/models','/model','/effort','/permissions'}:
+                await self.settings(command, params, dispatch)
+                return
             if command == '/new' and not params:
                 self.current, self.model, self.waiting = None, None, False
                 self.pending_key = None

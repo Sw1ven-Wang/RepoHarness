@@ -13,7 +13,18 @@ from prompt_toolkit.styles import Style
 from wcwidth import wcwidth
 
 
+from .providers import EFFORTS
+
+APPROVAL_MODES = {
+    'ask': (False, False), 'write': (True, False),
+    'process': (False, True), 'auto': (True, True),
+}
+
 COMMANDS = {
+    '/model': '查看模型，或 /model ID 切换',
+    '/models': '列出当前服务的模型',
+    '/effort': '设置思考强度',
+    '/permissions': '设置写入和进程的自动审批',
     '/help': '查看快捷键和命令',
     '/new': '开始新任务',
     '/runs': '列出运行记录',
@@ -99,6 +110,10 @@ class Composer:
                 if pending == 'file':
                     items.append(('/allow-file','本次任务允许写入此文件'))
                 return items
+            command, space, prefix = buffer.text.partition(' ')
+            if space and command in {'/effort','/permissions'}:
+                choices = ('default', *EFFORTS) if command == '/effort' else APPROVAL_MODES
+                return [(f'{command} {value}', '') for value in choices if value.startswith(prefix)]
             if buffer.text.startswith('/') and not any(c.isspace() for c in buffer.text):
                 return [(cmd, desc) for cmd, desc in COMMANDS.items() if cmd.startswith(buffer.text)]
             return []

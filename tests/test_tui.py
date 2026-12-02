@@ -153,3 +153,35 @@ def test_repeated_process_failure_asks_before_next_attempt(tmp_path):
     question, = [e for e in store.events() if e['type'] == 'user.question_requested']
     assert 'process.run' in question['data']['question']
     assert len([e for e in store.events() if e['type'] == 'model.completed']) == 2
+
+
+@pytest.mark.asyncio
+async def test_model_effort_and_permission_settings(tmp_path):
+    from repo_code.cli import dispatch, parser
+    from repo_code.tui import Terminal
+
+    args = parser().parse_args(['--provider', 'openai', '--model', 'initial',
+                                '--state-root', str(tmp_path / 'state'), '--sandbox', 'local', 'tui'])
+    term = Terminal(args)
+    await term.submit('/model chosen', dispatch)
+    await term.submit('/effort high', dispatch)
+    assert (args.model, args.reasoning_effort) == ('chosen', 'high')
+    await term.submit('/effort default', dispatch)
+    assert args.reasoning_effort is None
+    await term.submit('/permissions auto', dispatch)
+    assert args.allow_write and args.allow_process
+
+    args.provider = 'scripted'
+    src = tmp_path / 'source'
+    src.mkdir()
+    args.workspace = src
+    args.script = tmp_path / 'script.json'
+    args.script.write_text(json.dumps([{'text': 'Ready.'}]))
+    await term.submit('Start', dispatch)
+    await term.submit('/permissions ask', dispatch)
+    assert not args.allow_write and not args.allow_process
+    with Store(args.state_root).connect() as conn:
+        data = json.loads(conn.execute('select data from runs where id=?', (term.current,)).fetchone()[0])
+    assert not data['authorization']['workspace_write'] and not data['authorization']['process']
+    await term.submit('/permissions write', dispatch)
+    assert args.allow_write and not args.allow_process
