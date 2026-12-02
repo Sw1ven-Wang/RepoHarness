@@ -81,8 +81,9 @@ async def test_resume_cannot_change_medium_to_high(tmp_path):
     run=app.new_task('test',source,budget=Budget(model_calls=1))
     assert run['data']['model_config']['reasoning_effort']=='medium'
     p.reasoning_effort='high'
-    with pytest.raises(RepoError,match='Resume with the original'):
+    with pytest.raises(RepoError) as error:
         await app.execute(run['id'])
+    assert error.value.code == 'RUN_MODEL_CONFIGURATION_CHANGED'
 
 
 @pytest.mark.parametrize('endpoint',[

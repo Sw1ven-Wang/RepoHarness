@@ -12,7 +12,9 @@ async def test_ROL_01_changed_implementation_requires_new_run(memory_app,monkeyp
     app,run,_=memory_app;original=run['data']['manifest']
     monkeypatch.setattr('repo_code.memory.service.memory_implementation_digest',lambda:'sha256:'+'f'*64)
     changed=RepoCode(app.store.root,ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
-    with pytest.raises(RepoError,match='RUN_MEMORY_CONFIGURATION_CHANGED'):await changed.execute(run['id'])
+    with pytest.raises(RepoError) as error:
+        await changed.execute(run['id'])
+    assert error.value.code == 'RUN_MEMORY_CONFIGURATION_CHANGED'
     assert changed.runtime.run(run['id'])['data']['manifest']==original
     changed.close()
 
