@@ -6,21 +6,13 @@ import json
 import os
 import shutil
 import sys
+import time
 
+from .terminal_ui import COMMANDS, Composer, welcome
 from .util import RepoError
 
 
-HELP = """输入目标开始任务；在 WAITING_USER 状态下输入后续要求。
-/new           切换到新任务
-/finish        结束当前对话
-/runs          查看运行列表
-/report [ID]   查看验收状态和用量
-/diff [ID]     查看工作区变更
-/resume [ID]   恢复指定运行
-/approve       批准当前显示的单次操作并继续
-/deny          拒绝当前显示的操作并继续
-/help          命令帮助
-/quit          退出"""
+HELP = '\n'.join(f'  {cmd:<12}{description}' for cmd, description in COMMANDS.items())
 
 
 def safe_text(value):
@@ -36,14 +28,22 @@ class Terminal:
         self.pending_key = None
         self.cursors = {}
         self.streaming = False
+        self.interactive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM') != 'dumb'
+        self.busy = False
         self.color = sys.stdout.isatty() and 'NO_COLOR' not in os.environ and os.getenv('TERM') != 'dumb'
 
     def accent(self, text):
-        return f'\033[1;36m{text}\033[0m' if self.color else text
+        return f'\033[38;5;173;1m{text}\033[0m' if self.color else text
+
+    def clear_busy(self):
+        if self.busy:
+            print('\r\033[2K', end='', flush=True)
+            self.busy = False
 
     def delta(self, text):
+        self.clear_busy()
         if not self.streaming:
-            print(self.accent('agent ›'), end=' ')
+            print(self.accent('●'), end=' ')
         print(safe_text(text), end='', flush=True)
         self.streaming = True
 
@@ -55,7 +55,9 @@ class Terminal:
     async def execute(self, app, run_id):
         self.pending_key = None
         self.current = run_id
-        print(self.accent('运行中') + '  ' + safe_text(run_id), flush=True)
+        start = time.monotonic()
+        if not self.interactive:
+            print('✻ 处理中…', flush=True)
         self.waiting = False
         cursor = self.cursors.get(run_id, 0)
 
@@ -64,8 +66,9 @@ class Terminal:
             while rows := app.store.events(run_id, after=cursor, limit=100):
                 for row in rows:
                     if row['type'] == 'tool.operation_finished':
+                        self.clear_busy()
                         self.end_stream()
-                        print('  ↳ ' + safe_text(row['data']['tool_name']), flush=True)
+                        print('  ⎿  ' + safe_text(row['data']['tool_name']), flush=True)
                     elif row['type'] == 'model.completed':
                         self.end_stream()
                 cursor = rows[-1]['sequence']
@@ -78,8 +81,14 @@ class Terminal:
             while not task.done():
                 await asyncio.wait({task}, timeout=0.25)
                 show_events()
+                if self.interactive and not self.streaming and not task.done():
+                    elapsed = time.monotonic() - start
+                    frame = '✶✳✻✽'[int(elapsed * 4) % 4]
+                    print(f'\r{self.accent(frame)} 处理中… {int(elapsed)}s', end='', flush=True)
+                    self.busy = True
             return await task
         finally:
+            self.clear_busy()
             if not task.done():
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
@@ -99,9 +108,17 @@ class Terminal:
             return
         request = json.loads(row['request'])
         self.pending_key = row['op_key']
-        print(self.accent('需要批准'), safe_text(request['tool_name']))
-        print(safe_text(json.dumps(request['arguments'], ensure_ascii=False, indent=2)))
-        print('输入 /approve 批准这一次操作，或 /deny 拒绝。')
+        tool = safe_text(request['tool_name'])
+        arguments = request['arguments']
+        print(self.accent('╭─ 需要批准') + '  ' + tool)
+        for name, value in arguments.items():
+            if name == 'content' and isinstance(value, str):
+                for number, line in enumerate(value.split('\n'), start=1):
+                    print(f'│ {number:>4}  ' + safe_text(line))
+            else:
+                print('│ ' + safe_text(name) + '  ' +
+                      safe_text(json.dumps(value, ensure_ascii=False)))
+        print(self.accent('╰─') + ' 输入 /approve 批准这一次操作，或 /deny 拒绝。')
 
     def report(self, item):
         print(self.accent(safe_text(item['state'])), safe_text(item['run_id']))
@@ -113,22 +130,20 @@ class Terminal:
         print('工作区 ·', safe_text(item['workspace']))
 
     async def interact(self, dispatch):
-        print(self.accent('repo-code') + '  /  Agent Harness')
-        print(safe_text(self.args.workspace.resolve()))
-        print('模型 ·', safe_text(self.args.model or self.args.provider),
-              ' 沙箱 ·', self.args.sandbox,
-              ' 写入 ·', '开' if self.args.allow_write else '关',
-              ' 进程 ·', '开' if self.args.allow_process else '关')
-        print('输入任务目标，或输入 /help 查看命令。')
-        if sys.stdin.isatty():
-            try:
-                import readline  # Enable terminal line editing and in-memory history.
-            except ImportError:
-                pass
+        welcome(self.args, shutil.get_terminal_size().columns, self.accent)
+        composer = Composer(self.color) if self.interactive else None
+        permissions = '  ·  '.join([
+            '允许写入' if self.args.allow_write else '写入需审批',
+            '允许进程' if self.args.allow_process else '进程需审批',
+        ])
         while True:
-            print('─' * min(shutil.get_terminal_size().columns, 72))
             try:
-                line = input(self.accent('› ')).strip()
+                if composer:
+                    line = await composer.read(bool(self.pending_key), permissions)
+                    if line:
+                        print(self.accent('❯') + ' ' + safe_text(line))
+                else:
+                    line = input('❯ ').strip()
             except EOFError:
                 return 0
             if not line:
@@ -146,9 +161,15 @@ class Terminal:
         def select_report(item):
             self.current = item['run_id']
             self.waiting = item['state'] == 'WAITING_USER'
-            self.report(item)
+            if self.waiting:
+                print()
+            else:
+                self.report(item)
 
         renderer = select_report
+        if line == '?':
+            print(HELP)
+            return
         if not line.startswith('/'):
             if self.pending_key:
                 print('请先输入 /approve 或 /deny，或用 /new 开始新任务。')
@@ -186,11 +207,22 @@ class Terminal:
                 if command == '/report':
                     renderer = self.report
                 if command == '/diff':
-                    renderer = lambda patch: print(safe_text(patch) or '工作区没有变更。')
+                    renderer = self.show_diff
             else:
                 print('命令或参数无效。输入 /help 查看用法。')
                 return
         await dispatch(args, output=renderer, terminal=self)
+
+    def show_diff(self, patch):
+        if not patch:
+            print('工作区没有变更。')
+            return
+        for line in safe_text(patch).splitlines():
+            if self.color and line.startswith(('+', '-', '@@')):
+                shade = '32' if line.startswith('+') else '31' if line.startswith('-') else '36'
+                print(f'\033[{shade}m{line}\033[0m')
+            else:
+                print(line)
 
     @staticmethod
     def list_runs(rows):

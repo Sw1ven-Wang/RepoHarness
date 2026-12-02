@@ -367,8 +367,11 @@ async def dispatch(args, *, output=output, terminal=None):
             with contextlib.suppress(Exception):await server.close()
     return 0
 
-def main():
-    args=parser().parse_args()
+def interactive_main():
+    main(sys.argv[1:] or ['tui'])
+
+def main(argv=None):
+    args=parser().parse_args(argv)
     try:code=asyncio.run(dispatch(args))
     except KeyboardInterrupt:code=130
     except (RepoError,ValueError,OSError) as exc:

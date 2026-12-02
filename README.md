@@ -58,15 +58,15 @@ repo-code --state-root /absolute/path/to/private-state \
 
 ## 终端交互界面
 
-安装后运行 `repo-code tui` 即可打开终端，默认工作区为当前目录。默认 Provider 是用于离线回放的 `scripted`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
+安装后运行 `repocode` 或 `repo-code tui` 即可打开终端，默认工作区为当前目录。默认 Provider 是用于离线回放的 `scripted`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
 
 ```bash
 repo-code --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/to/task
 ```
 
-输入目标后可查看流式回复、工具完成事件与 Host 返回的状态。显示 `WAITING_USER` 时可在同一 Run 内追问，历史和预算持续保留。`/diff` 查看当前改动，`/report` 查看状态，`/runs` 列出运行。`/new` 切换到新任务，`/resume ID` 重新选择等待输入的对话或恢复可运行的任务，`/finish` 结束等待中的对话，`/quit` 退出界面。
+输入目标后可查看流式回复、工具完成事件与 Host 返回的状态。回复结束后可在输入框继续追问，历史和预算持续保留。输入 `/` 浏览命令，↑↓ 选择，Tab 补全，Enter 发送，Alt+Enter 换行。`/diff` 查看当前改动，`/report` 查看状态，`/runs` 列出运行。`/new` 切换到新任务，`/resume ID` 重新选择等待输入的对话或恢复可运行的任务，`/finish` 结束等待中的对话，`/quit` 退出界面。
 
-遇到 `WAITING_APPROVAL` 时，终端会展示工具及请求参数。输入 `/approve` 批准该次操作并继续，或输入 `/deny` 拒绝。重新打开 TUI 后，可用 `/resume ID` 查看并处理待审批请求。
+遇到 `WAITING_APPROVAL` 时，终端会展示工具及请求参数。用 ↑↓ 选择后按 Enter，或输入 `/approve`、`/deny` 决定该次操作。重新打开 TUI 后，可用 `/resume ID` 查看并处理待审批请求。
 
 传入 `tui --contract PATH` 时，每次输入新目标都会按该验收合同启动任务。写入与进程权限分别通过 `--allow-write` 和 `--allow-process` 开启。沙箱、模型、状态目录与现有 CLI 共用配置。
 

@@ -25,7 +25,7 @@ def test_interactive_turns_and_diff(tmp_path):
     ], input='/runs\nCreate file\n/diff\nExplain\n/report\n/finish\n/quit\n',
        capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
-    for expected in ('↳ create', '+hello', 'agent › Created', 'agent › Second',
+    for expected in ('⎿  create', '+hello', '● Created', '● Second',
                      'WAITING_USER', 'PARTIAL'):
         assert expected in result.stdout
     store = Store(state)
@@ -50,6 +50,26 @@ def test_inline_approval(tmp_path, decision, creates_file):
     ], input=f'Create calculator\n{decision}\n/quit\n', capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     preview, execution = result.stdout.split('输入 /approve 批准这一次操作，或 /deny 拒绝。')
-    assert '需要批准 create' in preview and '"path": "calc.py"' in preview
-    assert 'WAITING_USER' in execution
+    assert '需要批准  create' in preview and 'path  "calc.py"' in preview
+    assert '● Finished turn.' in execution
     assert bool(list((state / 'workspaces').glob('*/calc.py'))) == creates_file
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('keys,pending,expected', [
+    ('/di\t\r', False, '/diff'),
+    ('first\x1b\rsecond\r', False, 'first\nsecond'),
+    ('\x1b[B\r', True, '/deny'),
+    ('\r', True, '/approve'),
+    ('\x04', False, '/quit'),
+])
+async def test_composer_keys(keys, pending, expected):
+    import asyncio
+    from prompt_toolkit.application import create_app_session
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+    from repo_code.terminal_ui import Composer
+
+    with create_pipe_input() as source, create_app_session(input=source, output=DummyOutput()):
+        source.send_text(keys)
+        assert await asyncio.wait_for(Composer(False).read(pending, '只读'), 3) == expected
