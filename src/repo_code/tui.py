@@ -26,6 +26,7 @@ class Terminal:
         self.waiting = False
         self.model = None
         self.pending_key = None
+        self.file_approval = False
         self.cursors = {}
         self.streaming = False
         self.interactive = sys.stdin.isatty() and sys.stdout.isatty() and os.getenv('TERM') != 'dumb'
@@ -109,6 +110,7 @@ class Terminal:
         request = json.loads(row['request'])
         self.pending_key = row['op_key']
         tool = safe_text(request['tool_name'])
+        self.file_approval = tool in {'create','edit'}
         arguments = request['arguments']
         print(self.accent('╭─ 需要批准') + '  ' + tool)
         for name, value in arguments.items():
@@ -118,6 +120,8 @@ class Terminal:
             else:
                 print('│ ' + safe_text(name) + '  ' +
                       safe_text(json.dumps(value, ensure_ascii=False)))
+        if self.file_approval:
+            print('│ /allow-file 本次任务允许创建或编辑此路径')
         print(self.accent('╰─') + ' 输入 /approve 批准这一次操作，或 /deny 拒绝。')
 
     def report(self, item):
@@ -139,7 +143,7 @@ class Terminal:
         while True:
             try:
                 if composer:
-                    line = await composer.read(bool(self.pending_key), permissions)
+                    line = await composer.read(('file' if self.file_approval else True) if self.pending_key else False, permissions)
                     if line:
                         print(self.accent('❯') + ' ' + safe_text(line))
                 else:
@@ -161,7 +165,9 @@ class Terminal:
         def select_report(item):
             self.current = item['run_id']
             self.waiting = item['state'] == 'WAITING_USER'
-            if self.waiting:
+            if item.get('user_question'):
+                print('需要你的意见 ·',safe_text(item['user_question']))
+            elif self.waiting:
                 print()
             else:
                 self.report(item)
@@ -189,13 +195,14 @@ class Terminal:
             if command == '/runs' and not params:
                 args.command = 'list'
                 renderer = self.list_runs
-            elif command in {'/approve', '/deny'} and not params:
+            elif command in {'/approve', '/deny', '/allow-file'} and not params:
                 if not self.pending_key:
                     print('当前没有已显示的待审批操作。')
                     return
                 args.command = 'resolve_approval'
                 args.run_id, args.operation_key = self.current, self.pending_key
                 args.deny = command == '/deny'
+                args.allow_file = command == '/allow-file'
             elif command == '/finish' and not params and self.waiting:
                 args.command, args.run_id = 'finish', self.current
             elif command in {'/resume', '/report', '/diff'} and len(params) <= 1:

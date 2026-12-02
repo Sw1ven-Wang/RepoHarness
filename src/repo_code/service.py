@@ -28,10 +28,10 @@ class RepoCode:
             from .memory.service import MemoryService
             self.memory=MemoryService(self.store,self.runtime,provider,memory_profile,memory_encoder)
             self.runtime.memory=self.broker.memory=self.agent.memory=self.memory
-    def new_task(self,goal,workspace,contract=None,budget=None,authorize_write=False,authorize_process=False,visibility="DEV",release=None,knowledge_pin=None,conversation=False,*,session_id=None,task_family=None):
+    def new_task(self,goal,workspace,contract=None,budget=None,authorize_write=False,authorize_process=False,visibility="DEV",release=None,knowledge_pin=None,conversation=False,*,session_id=None,task_family=None,interactive_help=False):
         if hasattr(self.provider,'assert_workspace_safe'):self.provider.assert_workspace_safe(workspace)
         scope=self.session_experiences().get(session_id)['scope'] if session_id else None
-        run=self.runtime.create(goal,workspace,release or self.releases.active()["digest"],contract,budget,scope=scope,visibility=visibility,knowledge_pin=knowledge_pin,model_config=model_configuration(self.provider),conversation=conversation)
+        run=self.runtime.create(goal,workspace,release or self.releases.active()["digest"],contract,budget,scope=scope,visibility=visibility,knowledge_pin=knowledge_pin,model_config=model_configuration(self.provider),conversation=conversation,interactive_help=interactive_help)
         if session_id:self.session_experiences().bind(session_id,run['id'],task_family)
         self.broker.authorize_run(run["id"],authorize_write,authorize_process,delegate=True)
         return self.runtime.run(run["id"])

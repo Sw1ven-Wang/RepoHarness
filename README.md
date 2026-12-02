@@ -68,6 +68,8 @@ repo-code --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/t
 
 遇到 `WAITING_APPROVAL` 时，终端会展示工具及请求参数。用 ↑↓ 选择后按 Enter，或输入 `/approve`、`/deny` 决定该次操作。重新打开 TUI 后，可用 `/resume ID` 查看并处理待审批请求。
 
+单文件创建或编辑的审批界面还支持 `/allow-file`，授权当前 Run 后续写入同一路径。遇到需求不清或重复失败时，交互任务可以暂停并显示具体问题；直接输入答复即可沿用原任务和预算继续。
+
 传入 `tui --contract PATH` 时，每次输入新目标都会按该验收合同启动任务。写入与进程权限分别通过 `--allow-write` 和 `--allow-process` 开启。沙箱、模型、状态目录与现有 CLI 共用配置。
 
 ## 开发和验证

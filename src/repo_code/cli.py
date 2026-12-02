@@ -207,7 +207,7 @@ async def dispatch(args, *, output=output, terminal=None):
             return 0 if valid else 2
         if cmd=='run':
             contract=Contract.model_validate(load(args.contract)) if args.contract else None
-            r=app.new_task(args.goal,args.workspace,contract,Budget(model_calls=args.max_model_calls,wall_seconds=args.wall_seconds),args.allow_write,args.allow_process,conversation=bool(terminal and not contract),session_id=args.session_id,task_family=args.task_family)
+            r=app.new_task(args.goal,args.workspace,contract,Budget(model_calls=args.max_model_calls,wall_seconds=args.wall_seconds),args.allow_write,args.allow_process,interactive_help=bool(terminal),conversation=bool(terminal and not contract),session_id=args.session_id,task_family=args.task_family)
             run_id=r['id']
         if cmd=='resume':
             run_id=args.run_id
@@ -227,7 +227,7 @@ async def dispatch(args, *, output=output, terminal=None):
             return 0
         if cmd=='resolve_approval':
             run_id=args.run_id
-            app.broker.approve(args.operation_key,not args.deny)
+            app.broker.approve(args.operation_key,not args.deny,allow_file=args.allow_file)
             terminal.pending_key=None
         if cmd in {'run','resume','turn','resolve_approval'}:
             if terminal:

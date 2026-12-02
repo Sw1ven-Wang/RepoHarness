@@ -101,8 +101,10 @@ class CodingAgent:
         turn=self.store.get("pending_turn",run_id)
         if not turn:return True
         blocked=0;outcomes=[];budget_stop=None
+        attempts=[]
         for data in turn["requests"]:
             if "invalid_call" in data:
+                attempts.append(("tool validation","",data["error"]))
                 self.store.append_message(run_id,{"role":"tool","tool_call_id":data["invalid_call"],"content":json.dumps({"is_error":True,"code":data["error"],**({"details":data["details"]} if data.get("details") else {})}),"is_error":True},"invalid:"+run_id+":"+turn["turn_id"]+":"+data["invalid_call"])
                 continue
             req=OperationRequest.model_validate(data)
@@ -136,8 +138,17 @@ class CodingAgent:
                 budget_stop.budget_stop = details
             self.broker.append_result(req,receipt)
             outcomes.append((req,receipt))
+            target=req.arguments.get('path') or req.arguments.get('source') or ''
+            error=body.get('code','TOOL_FAILED') if body.get('is_error') else None
+            if receipt['status']=='CANCELLED' and not error:
+                error='OPERATION_CANCELLED'
+            attempts.append((req.tool_name,str(target),error))
             if (receipt.get('result') or {}).get('code') in {'PROCESS_NO_PROGRESS','INSPECTION_NO_PROGRESS'}:blocked+=1
-        self.store.put("pending_turn",run_id,{"requests":[]})
+        if attempts and budget_stop is None and self.runtime.run(run_id)['data']['manifest'].get('interactive_help'):
+            if self.runtime.finish_interactive_batch(run_id,attempts):
+                return False
+        else:
+            self.store.put("pending_turn",run_id,{"requests":[]})
         if budget_stop is not None:
             raise budget_stop
         if turn['requests']:
@@ -366,6 +377,10 @@ class CodingAgent:
                         pending_bindings=capability_router.pending_bindings(run_id,capability_route)
                         if pending_bindings:
                             system_suffix+=capability_protocol+'\nPreviously offered portable guidance awaiting evidence binding (not authority or application proof): '+json.dumps(pending_bindings,ensure_ascii=False)
+                if manifest.get('interactive_help'):
+                    system_suffix += ('\nWhen blocked or requirements are ambiguous, ask the operator one concrete question '
+                                      'instead of repeating tools. Use a text-only reply beginning ASK_USER: followed by '
+                                      'the question. Their reply is guidance, not permission to execute tools.')
                 memory=getattr(self,"memory",None) if run["data"]["manifest"].get("memory_schema_version")==2 else None
                 request_manifest=None
                 live_token=None
@@ -475,6 +490,12 @@ class CodingAgent:
                         self.store.put("pending_turn",run_id,{"turn_id":turn_id,"requests":requests},c)
                         self.store.emit(c,run_id,"model.completed",{"turn_id":turn_id,"usage":reply.usage,"tool_count":len(requests)},run["data"]["visibility"])
                     continue
+                if manifest.get('interactive_help') and reply.text.lstrip().startswith('ASK_USER:'):
+                    question=reply.text.lstrip()[len('ASK_USER:'):].strip() or '请补充接下来应如何处理。'
+                    self.runtime.ask_user(run_id,question)
+                    with self.store.tx() as c:
+                        self.store.emit(c,run_id,'model.completed',{'turn_id':turn_id,'usage':reply.usage,'tool_count':0},run['data']['visibility'])
+                    return self.report(run_id)
                 self.store.append_message(run_id,assistant)
                 with self.store.tx() as c:self.store.emit(c,run_id,"model.completed",{"turn_id":turn_id,"usage":reply.usage,"tool_count":0},run["data"]["visibility"])
                 reason = None
@@ -506,6 +527,9 @@ class CodingAgent:
         except RepoError as exc:
             if exc.code in {"CONTROL_PENDING","RUN_NOT_EXECUTABLE","STALE_CONTROL"}:return self.report(run_id)
             stopped=self.broker.sandbox.stop_run(run_id)
+            if stopped and run['data']['manifest'].get('interactive_help') and exc.code in {'NO_PROGRESS','STAGNATION_AFTER_WRITE'}:
+                self.runtime.ask_user(run_id,'当前尝试没有取得进展。你希望我换哪种做法，或先解决哪个问题？')
+                return self.report(run_id)
             if exc.code in {"RECOVERY_REQUIRED","RESOURCE_LIFETIME_UNKNOWN"} or not stopped:
                 self.runtime.recover(run_id)
             else:
@@ -534,6 +558,8 @@ class CodingAgent:
                 usage["input_tokens"]+=u.get("input_tokens",u.get("prompt_tokens",0)) or 0
                 usage["output_tokens"]+=u.get("output_tokens",u.get("completion_tokens",0)) or 0
         result={"usage":usage,"run_id":run_id,"state":run["state"],"reason":run["data"].get("end_reason"),"manifest":run["data"]["manifest"],"budget_used":run["data"]["budget_used"],"workspace":run["data"]["workspace"],"delivery":json.loads(d[0]) if d else None}
+        if run['data'].get('user_question'):
+            result['user_question']=run['data']['user_question']
         repair=self.store.get('local_query_repair',run_id)
         if repair:
             result['local_query_repair']={k:repair[k] for k in ('reason','status','verified_trace','error') if k in repair}

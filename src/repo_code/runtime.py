@@ -37,7 +37,7 @@ class Runtime:
         """The active conversation request does not replace the frozen TaskSpec."""
         turn=run['data'].get('active_turn') if run['data']['manifest'].get('conversation_mode') else None
         return turn['text'] if turn else run['data']['goal']
-    def create(self,goal,source,release,contract=None,budget=None,scope=None,model_config=None,visibility="DEV",task_id=None,task_revision=1,knowledge_pin=None,expected_active=None,integration_origin=None,conversation=False):
+    def create(self,goal,source,release,contract=None,budget=None,scope=None,model_config=None,visibility="DEV",task_id=None,task_revision=1,knowledge_pin=None,expected_active=None,integration_origin=None,conversation=False,interactive_help=False):
         if conversation and contract is not None:raise RepoError("CONVERSATION_CONTRACT_UNSUPPORTED")
         source=Path(source).resolve(strict=True)
         from .knowledge import project_scope
@@ -57,6 +57,7 @@ class Runtime:
             "knowledge_snapshot_digest":kd,"knowledge_index_digest":ki,"workspace_baseline_digest":baseline,
             "environment_digest":self.sandbox.environment_digest if self.sandbox else digest({"sandbox":"none"}),"model_config_digest":digest(model_config or {}),"budget":budget.model_dump(),"scope":scope}
         # A successor inherits implementation bytes, NOT the integration target.
+        if interactive_help:manifest['interactive_help']=True
         if conversation:manifest['conversation_mode']=True
         if getattr(self,'context_compaction',None):manifest['context_compaction']=self.context_compaction
         # The user directory and its baseline remain fixed through the lineage.
@@ -80,11 +81,50 @@ class Runtime:
         self.store.ref(baseline,run_id);return self.run(run_id)
     def _conversation_ready(self,run,c):
         if self.store.get('benchmark_stage_pending',run['id'],c):raise RepoError('BENCHMARK_STAGE_RECOVERY_REQUIRED')
-        if not run['data']['manifest'].get('conversation_mode'):raise RepoError('CONVERSATION_REQUIRED')
+        if not (run['data']['manifest'].get('conversation_mode') or run['data'].get('user_question')):raise RepoError('CONVERSATION_REQUIRED')
         if run['cancel_requested']:raise RepoError('CANCEL_PENDING')
         if c.execute("SELECT 1 FROM control WHERE run_id=? AND status LIKE 'PENDING%'",(run['id'],)).fetchone():raise RepoError('CONTROL_PENDING')
         if self.unresolved(run['id'],c):raise RepoError('RECOVERY_REQUIRED')
         if self.sandbox and not self.sandbox.resources_stopped(run['id']):raise RepoError('RESOURCE_LIFETIME_UNKNOWN')
+    def _ask_user(self,run,question,c):
+        run_id=run['id']
+        self.assert_executable(run)
+        run['data']['user_question']=question
+        self._conversation_ready(run,c)
+        self.store.append_message(run_id,{'role':'assistant','content':question},c=c)
+        self.update(c,run,state='WAITING_USER',data=run['data'])
+        self.store.emit(c,run_id,'user.question_requested',{'question':question},run['data']['visibility'])
+
+    def ask_user(self,run_id,question):
+        with self.store.tx() as c:
+            self._ask_user(self.run(run_id,c),question,c)
+
+    def finish_interactive_batch(self,run_id,outcomes):
+        """Pair every tool result first, then persist retry counts and the handoff together."""
+        with self.store.tx() as c:
+            run=self.run(run_id,c)
+            failures=run['data'].setdefault('tool_failures',{})
+            questions={}
+            for tool,target,error in outcomes:
+                key=digest([tool,target])
+                if not error:
+                    failures.pop(key,None)
+                    questions.pop(key,None)
+                    continue
+                failures[key]=failures.get(key,0)+1
+                if failures[key]>=2 or error=='EDIT_ANCHOR_RETRY_BLOCKED':
+                    detail=f'{tool} {target}'.rstrip()
+                    if error in {'AMBIGUOUS_OR_MISSING_MATCH','EDIT_ANCHOR_RETRY_BLOCKED'}:
+                        questions[key]=f'{detail} 无法定位要替换的文本。你想修改哪个函数或哪一段？也可以回复跳过。'
+                    else:
+                        questions[key]=f'{detail} 接连失败（{error}）。你希望我尝试哪种做法，或跳过这一步？'
+            self.store.put('pending_turn',run_id,{'requests':[]},c)
+            if questions:
+                self._ask_user(run,next(iter(questions.values())),c)
+            else:
+                self.update(c,run,data=run['data'])
+            return bool(questions)
+
     def wait_for_user(self,run_id):
         with self.store.tx() as c:
             run=self.run(run_id,c);self.assert_executable(run);self._conversation_ready(run,c)
@@ -107,7 +147,9 @@ class Runtime:
             if self.active_seconds(run)>=self.budget_limits(run,c)['wall_seconds']:raise RepoError('BUDGET_EXHAUSTED','wall_seconds')
             self.store.append_message(run_id,{'role':'user','content':text},c=c)
             self.store.put('conversation_turn',key,{'run_id':run_id,'turn_id':turn_id,'content_digest':content},c)
-            run['data']['active_turn']={'turn_id':turn_id,'text':text}
+            if not run['data'].pop('user_question',None):
+                run['data']['active_turn']={'turn_id':turn_id,'text':text}
+            run['data'].pop('tool_failures',None)
             self.update(c,run,state='RUNNING',control=True)
             self.store.emit(c,run_id,'conversation.turn_submitted',{'turn_id':turn_id},run['data']['visibility'])
         return self.run(run_id)
@@ -116,6 +158,8 @@ class Runtime:
             run=self.run(run_id,c)
             if run['state']!='WAITING_USER':raise RepoError('CONVERSATION_NOT_WAITING')
             self._conversation_ready(run,c)
+            if not run['data']['manifest'].get('conversation_mode'):raise RepoError('CONVERSATION_REQUIRED')
+            run['data'].pop('user_question',None)
             run['data']['end_reason']='CONVERSATION_FINISHED: external acceptance not registered'
             self.update(c,run,state='PARTIAL')
             self.store.emit(c,run_id,'conversation.finished',{},run['data']['visibility'])

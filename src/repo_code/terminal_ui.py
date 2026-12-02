@@ -21,6 +21,7 @@ COMMANDS = {
     '/report': '查看验收状态和用量',
     '/diff': '查看工作区变更',
     '/approve': '批准当前操作一次',
+    '/allow-file': '本次任务允许写入当前文件',
     '/deny': '拒绝当前操作',
     '/finish': '结束当前对话',
     '/quit': '退出 repocode',
@@ -94,7 +95,10 @@ class Composer:
 
         def options():
             if pending and not buffer.text:
-                return [('/approve', '允许这一次'), ('/deny', '拒绝')]
+                items=[('/approve', '允许这一次'), ('/deny', '拒绝')]
+                if pending == 'file':
+                    items.append(('/allow-file','本次任务允许写入此文件'))
+                return items
             if buffer.text.startswith('/') and not any(c.isspace() for c in buffer.text):
                 return [(cmd, desc) for cmd, desc in COMMANDS.items() if cmd.startswith(buffer.text)]
             return []

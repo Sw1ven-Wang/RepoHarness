@@ -73,3 +73,83 @@ async def test_composer_keys(keys, pending, expected):
     with create_pipe_input() as source, create_app_session(input=source, output=DummyOutput()):
         source.send_text(keys)
         assert await asyncio.wait_for(Composer(False).read(pending, '只读'), 3) == expected
+
+
+def test_retry_asks_operator_and_resumes_same_task(tmp_path):
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
+    (workspace / 'notes.txt').write_text('existing')
+    def call(uid, tool, **arguments):
+        return {'tool_calls': [{'id': uid, 'name': tool, 'arguments': arguments}]}
+
+    script = tmp_path / 'script.json'
+    script.write_text(json.dumps([
+        call('read', 'read', path='notes.txt'),
+        call('miss', 'edit', path='notes.txt', old_text='missing', new_text='updated'),
+        call('retry', 'edit', path='notes.txt', old_text='missing', new_text='updated'),
+        call('correct', 'edit', path='notes.txt', old_text='existing', new_text='updated'),
+        call('read-again', 'read', path='notes.txt'),
+        call('again', 'edit', path='notes.txt', old_text='updated', new_text='final'),
+        call('other', 'create', path='other.txt', content='needs approval'),
+        {'text': 'Finished.'},
+    ]))
+    state = tmp_path / 'state'
+    result = subprocess.run([
+        sys.executable, '-m', 'repo_code', '--sandbox', 'local', '--state-root', str(state),
+        '--script', str(script), 'tui', '--workspace', str(workspace),
+    ], input='Update notes\n/approve\nReplace existing with updated.\n/allow-file\n/deny\n/quit\n',
+       capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count('需要批准  edit') == 2, result.stdout
+    assert '需要你的意见 · edit notes.txt' in result.stdout and '需要批准  create' in result.stdout
+    copy, = (state / 'workspaces').iterdir()
+    assert (copy / 'notes.txt').read_text() == 'final'
+    assert not (copy / 'other.txt').exists()
+
+
+def test_model_question_preserves_contract(tmp_path):
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
+    script = tmp_path / 'script.json'
+    script.write_text(json.dumps([{'text': 'ASK_USER: Which interface?'},
+                                 {'text': 'ASK_USER: Which name?'}]))
+    from pathlib import Path
+    contract = Path(__file__).resolve().parents[1] / 'examples/answer.contract.json'
+    state = tmp_path / 'state'
+    result = subprocess.run([
+        sys.executable, '-m', 'repo_code', '--sandbox', 'local', '--state-root', str(state),
+        '--script', str(script), 'tui', '--workspace', str(workspace), '--contract', str(contract),
+    ], input='Implement the contract\nFunction interface.\n/quit\n', capture_output=True,
+       text=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+    assert '需要你的意见 · Which name?' in result.stdout, result.stdout
+    store = Store(state)
+    questions = [e for e in store.events() if e['type'] == 'user.question_requested']
+    assert len(questions) == 2 and questions[0]['run_id'] == questions[1]['run_id']
+    assert any(m.get('content') == 'Function interface.' for m in store.messages(questions[0]['run_id']))
+
+
+def test_repeated_process_failure_asks_before_next_attempt(tmp_path):
+    from repo_code.cli import dispatch, parser
+    import asyncio
+
+    workspace = tmp_path / 'workspace'
+    workspace.mkdir()
+    state = tmp_path / 'state'
+    script = tmp_path / 'script.json'
+    script.write_text(json.dumps([
+        {'tool_calls': [{'id': str(i), 'name': 'process.run',
+                         'arguments': {'argv': ['python', '-c', f'raise SystemExit({i})']}}]}
+        for i in (1, 2)
+    ]))
+    args = parser().parse_args(['--sandbox', 'local', '--state-root', str(state),
+                                '--script', str(script), 'tui', '--workspace', str(workspace),
+                                '--allow-process'])
+    from repo_code.tui import Terminal
+    terminal = Terminal(args)
+    asyncio.run(terminal.submit('Run verification', dispatch))
+    assert terminal.waiting and not terminal.pending_key
+    store = Store(state)
+    question, = [e for e in store.events() if e['type'] == 'user.question_requested']
+    assert 'process.run' in question['data']['question']
+    assert len([e for e in store.events() if e['type'] == 'model.completed']) == 2

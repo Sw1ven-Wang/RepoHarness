@@ -83,16 +83,22 @@ class Broker:
         with self.store.tx() as c:
             r=self.runtime.run(run_id,c);r["data"]["authorization"]={"workspace_write":workspace_write,"process":process,"delegate":delegate}
             self.runtime.update(c,r,data=r["data"])
-    def approve(self,op_key,approve=True):
+    def approve(self,op_key,approve=True,*,allow_file=False):
         with self.store.tx() as c:
             row=c.execute("SELECT * FROM operations WHERE op_key=?",(op_key,)).fetchone()
             if not row or row["state"]!="WAITING_APPROVAL":raise RepoError("STALE_APPROVAL")
             run=self.runtime.run(row["run_id"],c)
             if run["cancel_requested"] or run["state"] not in {"RUNNING","WAITING_APPROVAL"}:raise RepoError("STALE_APPROVAL")
             if now()-row["created"]>86400:raise RepoError("APPROVAL_EXPIRED")
+            if allow_file:
+                req=json.loads(row['request'])
+                if not approve or req['tool_name'] not in {'create','edit'}:raise RepoError('INVALID_APPROVAL_SCOPE')
+                paths=run['data']['authorization'].setdefault('write_paths',[])
+                if req['arguments']['path'] not in paths:
+                    paths.append(req['arguments']['path'])
             c.execute("UPDATE operations SET state=?,approved_epoch=? WHERE id=?",("AUTHORIZED" if approve else "CANCELLED",run["control_epoch"],row["id"]))
-            self.store.emit(c,run["id"],"approval.resolved",{"operation_id":row["id"],"approved":approve},run["data"]["visibility"])
-            if run["state"]=="WAITING_APPROVAL":self.runtime.update(c,run,state="RUNNING")
+            self.store.emit(c,run["id"],"approval.resolved",{"operation_id":row["id"],"approved":approve,**({"write_path":req["arguments"]["path"]} if allow_file else {})},run["data"]["visibility"])
+            if allow_file or run["state"]=="WAITING_APPROVAL":self.runtime.update(c,run,state="RUNNING")
     async def submit(self,req: OperationRequest):
         stored=self.store.get("host_call",req.key)
         if not stored:raise RepoError("UNREGISTERED_HOST_CALL")
@@ -121,7 +127,17 @@ class Broker:
             if run["state"]!="RUNNING" or run["cancel_requested"]:raise RepoError("RUN_NOT_EXECUTABLE")
             if c.execute("SELECT 1 FROM control WHERE run_id=? AND status LIKE 'PENDING%'",(run["id"],)).fetchone():raise RepoError("CONTROL_PENDING")
             allowed=self.allow(run,req.tool_name) or (row["state"]=="AUTHORIZED" and row["approved_epoch"]==run["control_epoch"])
-            if not allowed:
+            if req.tool_name in {'create','edit'} and req.arguments['path'] in run['data'].get('authorization',{}).get('write_paths',[]):
+                allowed=True
+            if not allowed and req.tool_name=='edit':
+                # A version-bound failed anchor cannot succeed on the same bytes.
+                key=digest([req.run_id,req.arguments['path'],req.expected_state_digest,digest(req.arguments['old_text'])])
+                prior=self.store.get('failed_edit_anchor',key,c)
+                if prior:
+                    result={**prior,'is_error':True,'code':'EDIT_ANCHOR_RETRY_BLOCKED','executed':False}
+                    c.execute("UPDATE operations SET state='FAILED',result=? WHERE id=?",(canonical(result).decode(),row['id']))
+                    return self.receipt(c.execute("SELECT * FROM operations WHERE id=?",(row['id'],)).fetchone())
+            if not allowed and not no_progress:
                 c.execute("UPDATE operations SET state='WAITING_APPROVAL' WHERE id=?",(row["id"],));self.runtime.update(c,run,state="WAITING_APPROVAL")
                 return {"operation_id":row["id"],"operation_key":req.key,"status":"WAITING_APPROVAL","result":None}
             # Reserve exactly once while owning the operation state transition.
@@ -174,6 +190,11 @@ class Broker:
         except AnchorMatchError as exc:
             state = "FAILED"
             result = {"is_error": True, "code": exc.code, "message": exc.message, **exc.anchor_details}
+            # Matching can normalize LF snippets for a CRLF file. Keep the
+            # input key too so the approval preflight recognizes that retry.
+            if req.tool_name=='edit' and digest(req.arguments['old_text'])!=exc.anchor_details['anchor_digest']:
+                key=digest([req.run_id,req.arguments['path'],req.expected_state_digest,digest(req.arguments['old_text'])])
+                self.store.put('failed_edit_anchor',key,exc.anchor_details,immutable=True)
             if exc.code == "EDIT_ANCHOR_RETRY_BLOCKED":
                 result["executed"] = False
         except RepoError as exc:
