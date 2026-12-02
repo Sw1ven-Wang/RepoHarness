@@ -166,7 +166,7 @@ async def dispatch(args, *, output=output, terminal=None):
     if args.command=='demo':
         from .demo import run_demo
         output(await run_demo(args.state_root,args.output,args.sandbox,args.image));return 0
-    if terminal and args.command == 'turn' and terminal.model is not None:
+    if terminal and args.command in {'turn','resolve_approval'} and terminal.model is not None:
         model = terminal.model
     else:
         model = provider(args)
@@ -211,9 +211,11 @@ async def dispatch(args, *, output=output, terminal=None):
             run_id=r['id']
         if cmd=='resume':
             run_id=args.run_id
-            if terminal and app.runtime.run(run_id)['state']=='WAITING_USER':
+            if terminal and app.runtime.run(run_id)['state'] in {'WAITING_USER','WAITING_APPROVAL'}:
                 terminal.model=model
-                output(app.agent.report(run_id))
+                result=app.agent.report(run_id)
+                output(result)
+                terminal.show_approval(app,result)
                 return 0
             app.runtime.resume(run_id)
         if cmd=='turn':
@@ -223,7 +225,11 @@ async def dispatch(args, *, output=output, terminal=None):
             app.finish_conversation(args.run_id)
             output(app.agent.report(args.run_id))
             return 0
-        if cmd in {'run','resume','turn'}:
+        if cmd=='resolve_approval':
+            run_id=args.run_id
+            app.broker.approve(args.operation_key,not args.deny)
+            terminal.pending_key=None
+        if cmd in {'run','resume','turn','resolve_approval'}:
             if terminal:
                 terminal.model=model
             if args.mcp_config and (terminal or cmd=='run'):
@@ -238,6 +244,8 @@ async def dispatch(args, *, output=output, terminal=None):
             else:
                 result=await app.execute(run_id,expose_control=True)
             output(result)
+            if terminal:
+                terminal.show_approval(app,result)
             return 0 if result['state']=='SUCCEEDED' else 2
         if cmd=='list':
             with contextlib.closing(app.store.connect()) as conn:output([dict(r) for r in conn.execute('SELECT id,task_id,state,revision FROM runs ORDER BY rowid DESC')]);return 0

@@ -1,6 +1,8 @@
 """Scrollback-based interactive terminal for the existing CLI operations."""
 import argparse
 import asyncio
+import contextlib
+import json
 import os
 import shutil
 import sys
@@ -15,6 +17,8 @@ HELP = """输入目标开始任务；在 WAITING_USER 状态下输入后续要�
 /report [ID]   查看验收状态和用量
 /diff [ID]     查看工作区变更
 /resume [ID]   恢复指定运行
+/approve       批准当前显示的单次操作并继续
+/deny          拒绝当前显示的操作并继续
 /help          命令帮助
 /quit          退出"""
 
@@ -29,6 +33,7 @@ class Terminal:
         self.current = None
         self.waiting = False
         self.model = None
+        self.pending_key = None
         self.cursors = {}
         self.streaming = False
         self.color = sys.stdout.isatty() and 'NO_COLOR' not in os.environ and os.getenv('TERM') != 'dumb'
@@ -48,6 +53,7 @@ class Terminal:
             self.streaming = False
 
     async def execute(self, app, run_id):
+        self.pending_key = None
         self.current = run_id
         print(self.accent('运行中') + '  ' + safe_text(run_id), flush=True)
         self.waiting = False
@@ -78,6 +84,24 @@ class Terminal:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
             self.end_stream()
+
+    def show_approval(self, app, result):
+        self.pending_key = None
+        if result['state'] != 'WAITING_APPROVAL':
+            return
+        with contextlib.closing(app.store.connect()) as conn:
+            row = conn.execute(
+                "SELECT op_key,request FROM operations WHERE run_id=? AND state='WAITING_APPROVAL' ORDER BY rowid LIMIT 1",
+                (result['run_id'],),
+            ).fetchone()
+        if row is None:
+            print('待审批状态已变化。输入 /resume 刷新。')
+            return
+        request = json.loads(row['request'])
+        self.pending_key = row['op_key']
+        print(self.accent('需要批准'), safe_text(request['tool_name']))
+        print(safe_text(json.dumps(request['arguments'], ensure_ascii=False, indent=2)))
+        print('输入 /approve 批准这一次操作，或 /deny 拒绝。')
 
     def report(self, item):
         print(self.accent(safe_text(item['state'])), safe_text(item['run_id']))
@@ -126,12 +150,16 @@ class Terminal:
 
         renderer = select_report
         if not line.startswith('/'):
+            if self.pending_key:
+                print('请先输入 /approve 或 /deny，或用 /new 开始新任务。')
+                return
             args.command = 'turn' if self.waiting else 'run'
             args.run_id, args.goal = self.current, line
         else:
             command, *params = line.split()
             if command == '/new' and not params:
                 self.current, self.model, self.waiting = None, None, False
+                self.pending_key = None
                 print('新任务 · 输入目标开始。')
                 return
             if command == '/help' and not params:
@@ -140,6 +168,13 @@ class Terminal:
             if command == '/runs' and not params:
                 args.command = 'list'
                 renderer = self.list_runs
+            elif command in {'/approve', '/deny'} and not params:
+                if not self.pending_key:
+                    print('当前没有已显示的待审批操作。')
+                    return
+                args.command = 'resolve_approval'
+                args.run_id, args.operation_key = self.current, self.pending_key
+                args.deny = command == '/deny'
             elif command == '/finish' and not params and self.waiting:
                 args.command, args.run_id = 'finish', self.current
             elif command in {'/resume', '/report', '/diff'} and len(params) <= 1:
