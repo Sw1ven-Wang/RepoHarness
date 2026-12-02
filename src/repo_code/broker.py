@@ -17,9 +17,11 @@ class Broker:
     def __init__(self,store,runtime,sandbox,provider=None,faults=None):
         self.store,self.runtime,self.sandbox,self.provider=store,runtime,sandbox,provider
         self.faults=faults or Faults();self.mcp={}
+        self.web_search_client=None
         self.progress=ProcessProgress(store,runtime)
     def available_tools(self,run):
         names=set(SCHEMAS)
+        if not self.web_search_enabled(run):names.discard("web.search")
         if not run['data'].get('benchmark_allocation') or not getattr(self,'benchmark_self_test',None):names.discard('benchmark.self_test')
         if run['data'].get('benchmark_allocation'):names-={'delegate','process.start','mcp.call','skill.bind'}
         if run['data'].get('benchmark_allocation') and not self.sandbox.isolated:names.discard('process.run')
@@ -31,7 +33,12 @@ class Broker:
         if getattr(self.sandbox,'supports_background',True) is False or getattr(self.sandbox,'mode',None)=='swebench':
             names-={'process.start','process.status','process.stop'}
         return names
+    def web_search_enabled(self,run):
+        return (self.web_search_client is not None and run['data']['visibility']=='DEV'
+                and not run['data'].get('benchmark_allocation'))
     def register_call(self,run_id,turn_id,call):
+        if call.name=='web.search' and not self.web_search_enabled(self.runtime.run(run_id)):
+            raise RepoError('WEB_SEARCH_DISABLED')
         if self.runtime.run(run_id)['data'].get('benchmark_allocation') and call.name=='process.run' and not self.sandbox.isolated:raise RepoError('BENCHMARK_ISOLATED_PROCESS_REQUIRED')
         if self.runtime.run(run_id)['data'].get('benchmark_allocation') and call.name in {'delegate','process.start','mcp.call','skill.bind'}:raise RepoError('BENCHMARK_TOOL_DISABLED')
         if call.argument_error or call.raw_arguments is not None:raise RepoError('INVALID_TOOL_JSON',call.argument_error or 'Unvalidated raw tool arguments')
@@ -71,6 +78,7 @@ class Broker:
             if run_id and row["run_id"]!=run_id:raise RepoError("OPERATION_SCOPE_DENIED")
             return self.receipt(row)
     def allow(self,run,tool):
+        if tool=="web.search":return self.web_search_enabled(run)
         if tool=='benchmark.self_test':return bool(run['data'].get('benchmark_allocation') and getattr(self,'benchmark_self_test',None))
         if run['data'].get('benchmark_allocation') and tool in {'delegate','process.start','mcp.call','skill.bind'}:return False
         if tool in READ_TOOLS:return True
@@ -311,6 +319,15 @@ class Broker:
 
     async def _execute(self,req,op_id):
         run=self.runtime.run(req.run_id);ws=self.runtime.workspace(run);a=req.arguments;n=req.tool_name
+        if n=='web.search':
+            if not self.web_search_enabled(run):raise RepoError('WEB_SEARCH_DISABLED')
+            from .web_search import search_web
+            remaining=self.runtime.remaining_seconds(req.run_id)
+            if remaining<=0:raise RepoError('BUDGET_EXHAUSTED','wall_seconds')
+            try:
+                return await asyncio.wait_for(search_web(self.web_search_client,a['query'],min(45,remaining)),remaining)
+            except TimeoutError:
+                raise RepoError('WEB_SEARCH_TIMEOUT') from None
         if n=='benchmark.self_test':
             from .benchmark import active_stage,allocation
             if not allocation(self.runtime,run) or not getattr(self,'benchmark_self_test',None):raise RepoError('BENCHMARK_SELF_TEST_UNAVAILABLE')

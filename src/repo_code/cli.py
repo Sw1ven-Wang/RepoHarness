@@ -43,6 +43,7 @@ def provider(args):
 def parser():
     p=argparse.ArgumentParser(prog='repo-code',description='Standalone coding agent with evidence-bound delivery and controlled evolution')
     p.add_argument('--version',action='version',version='repo-code 1.5.1')
+    p.add_argument('--web-search',action='store_true',help='Enable public internet searches through the OpenAI Responses API')
     p.add_argument('--state-root',type=Path,default=Path.home()/'.repo-code')
     p.add_argument('--sandbox',choices=['auto','native','docker','local'],default='auto')
     p.add_argument('--image',help='Preinstalled Docker image pinned as repo@sha256:...')
@@ -183,6 +184,10 @@ async def dispatch(args, *, output=output, terminal=None):
     mcp_servers=[]
     try:
         cmd=args.command
+        if args.web_search:
+            if args.provider!='openai' or not hasattr(model.client,'responses'):
+                raise RepoError('WEB_SEARCH_PROVIDER_REQUIRED','Use --provider openai with a Responses-compatible SDK and endpoint.')
+            app.broker.web_search_client=model.client
         if cmd=='session':
             sessions=app.session_experiences();action=args.session_action
             if action=='create':output({'session_id':sessions.create(args.scope,ttl_seconds=args.ttl_seconds)})

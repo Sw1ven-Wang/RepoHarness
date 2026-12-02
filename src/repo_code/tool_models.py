@@ -9,6 +9,8 @@ class Search(Args):
     query:str=Field(min_length=1,max_length=1000)
     glob:str="**/*"
     limit:int=Field(40,ge=1,le=200)
+class WebSearch(Args):
+    query:str=Field(min_length=1,max_length=1000,pattern=r"\S")
 class Glob(Args):
     pattern:str="**/*"
     limit:int=Field(200,ge=1,le=1000)
@@ -110,4 +112,5 @@ READ_TOOLS.add('workspace.diff')
 SCHEMAS['skill.bind']=(SkillBind,'Bind an offered portable capability to current task evidence. Does not execute actions, grant permissions, activate, or publish. May be followed by actual tools in the same response.')
 READ_TOOLS.add('skill.bind')
 SCHEMAS['benchmark.self_test']=(BenchmarkTest,'Run the current admitted benchmark stage tests in the trusted external grader. Diagnostic only; never stage acceptance. No network, future task, test source or reference solution is exposed.')
-def definitions(names=None):return [{"name":n,"description":d,"parameters":s.model_json_schema()} for n,(s,d) in SCHEMAS.items() if names is None or n in names]
+SCHEMAS['web.search']=(WebSearch,'Search the public internet using a standalone public query. Cite the returned source URLs. Never include credentials or private workspace content in queries.')
+def definitions(names=None):return [{"name":n,"description":d,"parameters":s.model_json_schema()} for n,(s,d) in SCHEMAS.items() if (names is None and n != "web.search") or (names is not None and n in names)]
