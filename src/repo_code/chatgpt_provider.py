@@ -331,6 +331,13 @@ class OpenAIResponsesProvider(ResponsesProtocol, OpenAIProvider):
     error_code = 'OPENAI_MODEL_ERROR'
     error_message = 'OpenAI Responses request failed; inspect the provider details.'
 
+    @property
+    def context_window(self):
+        endpoint = (self.base_url or 'https://api.openai.com/v1').rstrip('/')
+        if endpoint == 'https://api.openai.com/v1' and self.model == 'gpt-6.1-terra':
+            return 1_050_000
+        return None
+
     async def _client(self):
         return self.client, False
 

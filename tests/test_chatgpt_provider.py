@@ -501,3 +501,22 @@ async def test_platform_high_effort_tool_roundtrip():
         assert request['include'] == ['reasoning.encrypted_content']
     assert api.requests[1]['input'] == [
         reasoning, function, {'type': 'function_call_output', 'call_id': 'call_1', 'output': 'tool result'}]
+
+
+def test_terra_context_budget_respects_endpoint_and_custom_policy(monkeypatch):
+    from repo_code.agent import CodingAgent
+    from repo_code.chatgpt_provider import OpenAIResponsesProvider
+    from repo_code.governance import DEFAULTS
+
+    monkeypatch.delenv('OPENAI_BASE_URL', raising=False)
+    policy = DEFAULTS['context_policy']
+    for endpoint, model, expected in [
+        (None, 'gpt-6.1-terra', 1_050_000),
+        ('https://relay.invalid/v1', 'gpt-6.1-terra', 24_000),
+        (None, 'unknown', 24_000),
+    ]:
+        p = OpenAIResponsesProvider(model, base_url=endpoint, client=object())
+        agent = CodingAgent(None, None, NS(sandbox=None), None, None, p)
+        assert agent._context_window(policy, policy) == expected
+        custom = dict(policy, max_tokens=18000)
+        assert agent._context_window(custom, custom) == 18000

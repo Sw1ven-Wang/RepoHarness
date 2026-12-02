@@ -92,11 +92,19 @@ def candidate_review_prompt(review):
 class CodingAgent:
     def __init__(self,store,runtime,broker,grader,releases,provider,on_delta=None):
         self.review_contract_tasks = False
-        self.context_ceiling = 64_000
+        self.context_ceiling = getattr(provider, 'context_window', None) or 64_000
         self.store,self.runtime,self.broker,self.grader,self.releases,self.provider=store,runtime,broker,grader,releases,provider
         serializer=(lambda s,m,t:provider.build_request(s,m,t)[0]) if hasattr(provider,'build_request') else None
         from .context import input_token_scale
         self.context=ContextEngine(store,runtime,serializer,getattr(provider,'max_tokens',None) or 0,input_token_scale(provider),provider=provider);self.worker=EvolvedWorker(store,broker.sandbox);self.on_delta=on_delta
+    def _context_window(self, component, config):
+        from .governance import DEFAULTS
+
+        requested = int(config.get('max_tokens', 24000))
+        if component == DEFAULTS['context_policy']:
+            requested = getattr(self.provider, 'context_window', None) or requested
+        return min(max(requested, 6000), self.context_ceiling)
+
     async def _pending(self,run_id):
         turn=self.store.get("pending_turn",run_id)
         if not turn:return True
@@ -293,7 +301,7 @@ class CodingAgent:
                 await self._retry_hint(run,components)
                 config=await self.worker.invoke(components["context_policy"],{"operation":"context_config","run_id":run_id},run_id)
                 # Policy may tighten, never exceed the Host maximum context allocation.
-                config["max_tokens"]=min(max(int(config.get("max_tokens",24000)),6000),self.context_ceiling)
+                config = dict(config, max_tokens=self._context_window(components["context_policy"], config))
                 # A frozen, signed Host benchmark grant may select a larger
                 # context window equally for both arms. It grants no tool or
                 # acceptance authority and cannot be changed after dispatch.
