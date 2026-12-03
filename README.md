@@ -29,7 +29,7 @@ L2  元优化器 → 有界 L1 搜索 → 独立质量与发布门禁
 升级后使用 `RepoHarness` 命令，Python 导入路径为 `RepoHarness`。若需继续使用已有会话，请用 `--state-root` 指向原状态目录；订阅凭据可通过 `--auth-root` 指向原凭据目录。
 
 ```bash
-git clone https://github.com/Sw1ven-Wang/repo-code.git RepoHarness
+git clone https://github.com/Sw1ven-Wang/RepoHarness.git
 cd RepoHarness
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
