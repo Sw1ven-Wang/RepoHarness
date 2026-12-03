@@ -6,7 +6,7 @@
 
 发布不包含用户账号、OAuth 会话、API Key、Host 签名密钥、运行数据库、真实任务工作区、Memory 内容、原始 trace、官方 benchmark 原始数据、Gold Patch、隐藏测试和模型权重。examples/ 中仅保留小型教学示例及原有自动化测试所需的合成 fixture，不包含本地93题/52题实验集合；真实 benchmark 请独立获取并核验许可。
 
-Memory v1 保持默认；实验性 Memory profile 需显式启用。L1 的 Draft 保存、独立语义审查、S1/S2 会话准入、适用性检索、绑定和应用证据是不同阶段。SESSION_READY 不等于永久 Release。G3/G4/G4b 和人工发布约束保留，不因公开源码而自动晋升能力。
+Memory 2.1 通过 `--memory-profile` 显式启用。L1 的 Draft 保存、独立语义审查、S1/S2 会话准入、适用性检索、绑定和应用证据是不同阶段。SESSION_READY 不等于永久 Release。G3/G4/G4b 和人工发布约束保留，不因公开源码而自动晋升能力。
 
 最近一轮的聚合结果见 [EVALUATION.md](EVALUATION.md)。此仓库不宣称生产沙箱安全认证、普适成功率或跨平台完整验收。
 

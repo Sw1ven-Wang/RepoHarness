@@ -2,9 +2,9 @@
 
 一个独立运行的 Python Coding Agent：通过可信 Host 管理模型工具调用、隔离执行、上下文与记忆，并用独立验收约束交付和经验复用。
 
-**MIT · Python 3.11+ · 实验性项目 · 包版本 1.5.1 / 源码快照 2026-11-15**
+**MIT · Python 3.11+ · 实验性项目 · 版本 1.5.1**
 
-## 历史评测结果
+## 评测结果
 
 以下数据来自项目作者此前的对照实验汇总。
 
@@ -15,7 +15,7 @@
 | 经验提炼与复用（`skill.bind`） | 三个 SWE 数据集 | 错误数量减少 26.3% |
 | 经验泛化与抗过拟合 | 基于四个公开数据集构建的错误分类数据集 | 错误数量减少 29.2%，总 Token 消耗降低 4.2% |
 
-## 结构
+## 技术栈与架构
 
 ```text
 L0  任务 → 模型/工具循环 → 隔离工作区 → 独立验收 → 交付
@@ -26,8 +26,8 @@ L2  元优化器 → 有界 L1 搜索 → 独立质量与发布门禁
 ```
 
 - 工具包括文件检索、版本绑定编辑、批量 patch、进程和受控 MCP；副作用由 Host 管理。
-- 上下文预算、历史归档与可选 Memory v2 profile；**默认保持 Memory v1**。
-- 可选 `--context-compaction live-experimental`：用确定性历史卡片压缩模型视图，保留原始证据；**默认仍为 legacy**。见 [行为与回滚](docs/LIVE_COMPACT.md) 和 [验证边界](docs/LIVE_COMPACT_REVIEW.md)。
+- **记忆检索**：通过 `--memory-profile` 启用 Memory 2.1，按 Token 预算检索和重排与当前任务相关的证据。
+- **长程上下文**：Live Compact 将已完成的工具操作压缩为带来源引用的记录，支持增量请求投影与原文回取。[配置与使用](docs/MEMORY.md)
 - L1 经验有来源、适用条件、证据引用、撤销与应用回执；草案保存不等于激活。
 - `skill.bind` 将抽象能力绑定到当前任务已经读取的文件与验证命令。
 - 会话级经验复用与永久 Release 分开；保留独立验证和 G3/G4/G4b 门禁。
@@ -35,7 +35,7 @@ L2  元优化器 → 有界 L1 搜索 → 独立质量与发布门禁
 
 ## 安装
 
-升级后使用 `RepoHarness` 命令，Python 导入路径为 `RepoHarness`。若需继续使用已有会话，请用 `--state-root` 指向原状态目录；订阅凭据可通过 `--auth-root` 指向原凭据目录。
+使用 `RepoHarness` 命令，Python 导入路径为 `RepoHarness`。
 
 ```bash
 git clone https://github.com/Sw1ven-Wang/RepoHarness.git
@@ -47,7 +47,7 @@ python -m pip install -e '.[models,dev]'
 RepoHarness --help
 ```
 
-`scripted` 只需核心依赖。使用可选订阅 Provider 时另装 `.[chatgpt]`，按 [Provider 配置](docs/CHATGPT_PROVIDER.md) 独立授权；不会读取或分发别人的登录凭据。该文档保留历史兼容说明，当前 CLI 支持的参数以 `--help` 和实际错误码为准。
+`scripted` 只需核心依赖。使用可选订阅 Provider 时另装 `.[chatgpt]`，按 [Provider 配置](docs/CHATGPT_PROVIDER.md) 独立授权；不会读取或分发别人的登录凭据。
 
 本项目提供 Agent/harness 源码，不包含 GPT、DeepSeek 等基础模型权重，也不附带账号、Token 或本机测试数据。少量教学示例和原有单元测试 fixture 保留；SWE-bench 等真实评测数据、Gold Patch、隐藏测试和实验集合须独立准备。
 
@@ -109,15 +109,15 @@ Linux CI 保留完整 native 路径；Docker 和真实模型验证分别记录�
 ## 文档与接入
 
 - [实现与平台边界](docs/IMPLEMENTATION.md) · [可信协议](docs/PROTOCOL.md) · [操作手册](docs/OPERATIONS.md)
-- [Memory v2](docs/MEMORY_V2.md) · [Memory v2.1](docs/MEMORY_V21.md)
+- [上下文与记忆管理](docs/MEMORY.md)
 - [跨任务累计](docs/multitask-learning.md) · [原生学习衔接](docs/L1-COLLECTION-LEARNING-LINK.md)
 - [Procedure 晋升](docs/procedure-promotion.md) · [通用能力绑定](docs/generic-capabilities.md) · [会话经验](docs/session-experience.md)
-- [Skill Impact v0.1](docs/SKILL_IMPACT.md)
+- [Skill Impact](docs/SKILL_IMPACT.md)
 - [SWE-bench Adapter](integrations/swebench/README.md) · [Harbor 接入](integrations/harbor/README.md)
-- [持续任务控制器](integrations/continuous_memory/README.md) · [历史设计](docs/design/README.md)
-- [历史 README](docs/history/README-v1.5.1.md) · [安全边界](SECURITY.md)
+- [持续任务控制器](integrations/continuous_memory/README.md)
+- [安全边界](SECURITY.md)
 
-评测接入代码不是附带官方任务环境的一键基准；启动真实实验前仍须准备数据、固定任务镜像、验证评分器和信息隔离。历史文档的本机报告路径仅作历史说明，原始运行材料未公开。
+评测接入代码不是附带官方任务环境的一键基准；启动真实实验前仍须准备数据、固定任务镜像、验证评分器和信息隔离。
 
 ## License
 
