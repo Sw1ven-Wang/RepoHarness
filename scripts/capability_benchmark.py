@@ -17,7 +17,7 @@ import time
 
 from repo_code.models import Contract,Budget
 from repo_code.providers import OpenAIProvider
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.util import RepoError,atomic_write,digest,redact_data,redact
 from repo_code.workspace import Workspace
 
@@ -148,7 +148,7 @@ async def execute(args,config,tasks):
     inner.client.max_retries=0
     provider=RecordedProvider(inner,report,save,log,args.request_wall_seconds)
     try:
-        app=RepoCode(args.state,provider,sandbox='docker',image=config['image'])
+        app=RepoHarness(args.state,provider,sandbox='docker',image=config['image'])
         for task in tasks:
             provider.task_id=task['id'];log({'event':'task.start','task':task['id']})
             record=await trial(app,task,args.output)

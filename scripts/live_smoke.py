@@ -4,7 +4,7 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.providers import OpenAIProvider,AnthropicProvider
 from repo_code.models import Contract,Budget
 
@@ -16,7 +16,7 @@ async def run(args):
         options['reasoning_effort']=args.reasoning_effort
     provider=(OpenAIProvider if args.provider=='openai' else AnthropicProvider)(args.model,**options)
     try:
-        app=RepoCode(args.state,provider,args.sandbox,args.image,context_compaction=args.context_compaction)
+        app=RepoHarness(args.state,provider,args.sandbox,args.image,context_compaction=args.context_compaction)
         workspace=Path(args.workspace)
         if workspace.exists() and any(workspace.iterdir()):raise ValueError('Use a new/empty smoke workspace')
         workspace.mkdir(parents=True,exist_ok=True)

@@ -11,7 +11,7 @@ from pathlib import Path
 from .models import Contract, Budget, Candidate
 from .acceptance import freeze_contract
 from .providers import ScriptedProvider,is_test_double
-from .service import RepoCode
+from .service import RepoHarness
 from .governance import Lineage
 from .util import RepoError, uid, digest, atomic_write, now
 from .workspace import relative_path
@@ -50,7 +50,7 @@ class TrialRunner:
             shutil.copy2(s.store.root/'host.key',state_root/'host.key')
             shutil.copytree(s.store.artifact_root,state_root/'artifacts')
         compaction=getattr(s,'context_compaction',None) or {}
-        app=RepoCode(state_root,provider,sandbox=s.sandbox.mode,image=s.sandbox.image,
+        app=RepoHarness(state_root,provider,sandbox=s.sandbox.mode,image=s.sandbox.image,
                      memory_profile=trial_profile,memory_encoder=memory.encoder if trial_profile and memory else None,
                      context_compaction=compaction.get('mode','legacy'),live_compact_profile=compaction.get('profile'))
         app.sandbox.kit=s.sandbox.kit

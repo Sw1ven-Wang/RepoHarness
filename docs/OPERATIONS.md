@@ -37,12 +37,12 @@ L2 自修改默认关闭。第一次启用前应检查嵌套模型调用总开�
 停止执行后：
 
 ```bash
-repo-code --state-root STATE --sandbox native maintenance inspect
-repo-code --state-root STATE --sandbox native maintenance backup --destination NEW_PRIVATE_BACKUP
-repo-code --state-root STATE --sandbox native maintenance prune
+RepoHarness --state-root STATE --sandbox native maintenance inspect
+RepoHarness --state-root STATE --sandbox native maintenance backup --destination NEW_PRIVATE_BACKUP
+RepoHarness --state-root STATE --sandbox native maintenance prune
 # 真正清理需要显式 --apply，且使用全新备份目录
-repo-code --state-root STATE --sandbox native maintenance prune --apply --destination NEW_PRIVATE_BACKUP
-repo-code --state-root NEW_EMPTY_STATE maintenance restore --source PRIVATE_BACKUP
+RepoHarness --state-root STATE --sandbox native maintenance prune --apply --destination NEW_PRIVATE_BACKUP
+RepoHarness --state-root NEW_EMPTY_STATE maintenance restore --source PRIVATE_BACKUP
 ```
 
 备份包含私有源码、知识及本地签名密钥。它不是公开审计导出；不能附在 Issue 或发送给不可信服务。恢复只写全新目录，校验清单和 DB；半恢复标志会阻止继续运行。

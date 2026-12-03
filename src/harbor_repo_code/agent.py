@@ -1,4 +1,4 @@
-"""Harbor external agent using the original repo-code loop and trusted Broker."""
+"""Harbor external agent using the original RepoHarness loop and trusted Broker."""
 import asyncio
 import json
 import os
@@ -15,7 +15,7 @@ from repo_code.governance import Releases
 from repo_code.models import Budget
 from repo_code.providers import OpenAIProvider
 from repo_code.runtime import Runtime
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.storage import Store
 from repo_code.util import RepoError,ProviderNotDispatched,atomic_write,digest
 
@@ -59,7 +59,7 @@ class BudgetedDeepSeek(OpenAIProvider):
             'calls':self.records},ensure_ascii=False,indent=2).encode())
 
 
-class HarborRepoCode(RepoCode):
+class HarborRepoCode(RepoHarness):
     def __init__(self,state_root,provider,environment,root,image_identity,process_cwd=None):
         self.provider=provider;self.store=Store(host_path(state_root))
         self.sandbox=HarborSandbox(self.store,environment,root,image_identity,process_cwd)
@@ -83,7 +83,7 @@ class RepoCodeHarborAgent(BaseAgent):
         self.benchmark=benchmark;self.task_dir=Path(task_dir) if task_dir is not None else None
 
     @staticmethod
-    def name():return 'repo-code'
+    def name():return 'RepoHarness'
     def version(self):return '1.5.1-harbor-1'
 
     async def setup(self,environment):

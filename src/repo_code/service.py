@@ -8,7 +8,7 @@ from .governance import Releases
 from .agent import CodingAgent
 from .providers import model_configuration
 
-class RepoCode:
+class RepoHarness:
     """Public composition root shared by CLI, tests and embedding applications."""
     def __init__(self,state_root,provider,sandbox="auto",image=None,on_delta=None,memory_profile=None,memory_encoder=None,*,context_compaction='legacy',live_compact_profile=None):
         if memory_profile is not None and context_compaction=='live-additive':
@@ -120,3 +120,6 @@ class RepoCode:
             if current and current["generation"]==generation:
                 self.store.put("executor_endpoint",run_id,{"generation":generation,"state":"CLOSED"})
             await asyncio.to_thread(server.close)
+
+
+RepoCode = RepoHarness

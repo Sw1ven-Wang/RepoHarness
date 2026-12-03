@@ -53,7 +53,7 @@ def preflight(args):
 async def execute(args, status, tasks):
     from repo_code.evaluation import TrialRunner
     from repo_code.providers import OpenAIProvider, AnthropicProvider
-    from repo_code.service import RepoCode
+    from repo_code.service import RepoHarness
     cls=OpenAIProvider if args.provider=='openai' else AnthropicProvider
     if args.state.exists() and any(args.state.iterdir()):
         raise RepoError('LIVE_BENCHMARK_REQUIRES_FRESH_STATE')
@@ -61,7 +61,7 @@ async def execute(args, status, tasks):
     if getattr(args,'reasoning_effort',None):options['reasoning_effort']=args.reasoning_effort
     provider=cls(args.model,**options)
     try:
-        app=RepoCode(args.state,provider,sandbox=args.sandbox,image=args.image,
+        app=RepoHarness(args.state,provider,sandbox=args.sandbox,image=args.image,
                      context_compaction=args.context_compaction)
         if not app.sandbox.isolated:raise RepoError('ISOLATION_REQUIRED')
         app.sandbox.prepare()  # Fail closed; Docker availability is not presumed.

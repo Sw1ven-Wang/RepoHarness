@@ -15,7 +15,7 @@ import time
 from repo_code.context import ContextEngine, groups, estimate_tokens
 from repo_code.models import Assistant, Budget, Check, Contract, Requirement
 from repo_code.providers import OpenAIProvider, ScriptedProvider, model_configuration
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.memory.models import MemoryProfile, ClaimRecord, EvidenceRef
 from repo_code.memory.working_state import semantic_message
 from repo_code.memory.encoders import LocalEncoder
@@ -84,7 +84,7 @@ async def replay(output,p,encoder,profile):
     results=[]
     for sample in samples:
         folder=output/sample['id'];source=folder/'input';source.mkdir(parents=True)
-        app=RepoCode(folder/'host',p,'local',memory_profile=profile,memory_encoder=encoder)
+        app=RepoHarness(folder/'host',p,'local',memory_profile=profile,memory_encoder=encoder)
         run=app.new_task('Investigate '+sample['subject']+' preserving registered decisions',source,budget=Budget(model_calls=8,wall_seconds=600))
         # Three successive closed prefixes, carrying the same earlier decision.
         all_groups=groups(sample['messages']);last=0;node=None;errors=[]
@@ -97,7 +97,7 @@ async def replay(output,p,encoder,profile):
         text=canonical(node or {}).decode()
         original=app.store.messages(run['id'])
         # Actual legacy folding, using its unchanged source/pin codec in another state.
-        baseline=RepoCode(folder/'legacy',ScriptedProvider(),'local')
+        baseline=RepoHarness(folder/'legacy',ScriptedProvider(),'local')
         old=baseline.new_task('Investigate '+sample['subject']+' preserving registered decisions',source)
         for message in original[1:]:baseline.store.append_message(old['id'],message)
         try:
@@ -142,7 +142,7 @@ QUERIES=[('连接被远端强制关闭','network'),('重复导入不能生成两
 async def retrieval(output,encoder,profile,queries=None):
     queries=QUERIES if queries is None else queries
     source=output/'source';source.mkdir(parents=True)
-    app=RepoCode(output/'host',ScriptedProvider(),'local',memory_profile=profile,memory_encoder=encoder)
+    app=RepoHarness(output/'host',ScriptedProvider(),'local',memory_profile=profile,memory_encoder=encoder)
     seed=app.new_task('Register scoped public project reference facts',source)
     ids={}
     for name,text in MEMORIES:

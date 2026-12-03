@@ -8,7 +8,7 @@ appropriate for a control experiment; within B, successive tasks share its root.
 
 ```python
 # Open the same state-root again after restarting the process.
-app = RepoCode(state_root, provider, sandbox="docker", image=image)
+app = RepoHarness(state_root, provider, sandbox="docker", image=image)
 sessions = app.session_experiences()
 collection = sessions.create_collection("project:my-project", "continuous-learning")
 for task in tasks:

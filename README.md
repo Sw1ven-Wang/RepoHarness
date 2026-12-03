@@ -1,4 +1,4 @@
-# repo-code
+# RepoHarness
 
 一个独立运行的 Python Coding Agent：通过可信 Host 管理模型工具调用、隔离执行、上下文与记忆，并用独立验收约束交付和经验复用。
 
@@ -27,13 +27,13 @@ L2  元优化器 → 有界 L1 搜索 → 独立质量与发布门禁
 ## 安装
 
 ```bash
-git clone https://github.com/Sw1ven-Wang/repo-code.git
-cd repo-code
+git clone https://github.com/Sw1ven-Wang/repo-code.git RepoHarness
+cd RepoHarness
 python -m venv .venv
 # Linux/macOS: source .venv/bin/activate
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -e '.[models,dev]'
-repo-code --help
+RepoHarness --help
 ```
 
 `scripted` 只需核心依赖。使用可选订阅 Provider 时另装 `.[chatgpt]`，按 [Provider 配置](docs/CHATGPT_PROVIDER.md) 独立授权；不会读取或分发别人的登录凭据。该文档保留历史兼容说明，当前 CLI 支持的参数以 `--help` 和实际错误码为准。
@@ -46,7 +46,7 @@ repo-code --help
 
 ```bash
 # 将镜像占位符替换为自己已经构建/拉取的镜像摘要。
-repo-code --state-root /absolute/path/to/private-state \
+RepoHarness --state-root /absolute/path/to/private-state \
   --sandbox docker --image 'YOUR_IMAGE@sha256:YOUR_64_HEX_DIGEST' \
   --provider scripted --script examples/answer.script.json \
   run --workspace /absolute/path/to/task \
@@ -58,22 +58,22 @@ repo-code --state-root /absolute/path/to/private-state \
 
 ## 终端交互界面
 
-安装后运行 `repocode` 或 `repo-code tui` 即可打开终端，默认工作区为当前目录。默认 Provider 是用于离线回放的 `scripted`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
+安装后运行 `RepoHarness` 或 `RepoHarness tui` 即可打开终端，默认工作区为当前目录。默认 Provider 是用于离线回放的 `scripted`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
 
 ```bash
-repo-code --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/to/task
+RepoHarness --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/to/task
 ```
 
 输入目标后可查看流式回复、工具完成事件与 Host 返回的状态。回复结束后可在输入框继续追问，历史和预算持续保留。输入 `/` 浏览命令，↑↓ 选择，Tab 补全，Enter 发送，Alt+Enter 换行。`/diff` 查看当前改动，`/report` 查看状态，`/runs` 列出运行。`/new` 切换到新任务，`/resume ID` 重新选择等待输入的对话或恢复可运行的任务，`/finish` 结束等待中的对话，`/quit` 退出界面。
 
 遇到 `WAITING_APPROVAL` 时，终端会展示工具及请求参数。用 ↑↓ 选择后按 Enter，或输入 `/approve`、`/deny` 决定该次操作。重新打开 TUI 后，可用 `/resume ID` 查看并处理待审批请求。
 
-需要联网检索时，在 OpenAI 启动参数中加 `--web-search`，例如 `repocode --sandbox local --provider openai --model gpt-4o-mini --web-search tui`。Agent 可调用 `web.search` 获取摘要和来源链接。Host 仅向搜索接口传入查询文本；搜索使用同一 API Key 和端点，通过 Responses API 单独调用 `gpt-4.1-mini`，会产生模型和搜索工具费用。搜索用量记录在工具回执中。
+需要联网检索时，在 OpenAI 启动参数中加 `--web-search`，例如 `RepoHarness --sandbox local --provider openai --model gpt-4o-mini --web-search tui`。Agent 可调用 `web.search` 获取摘要和来源链接。Host 仅向搜索接口传入查询文本；搜索使用同一 API Key 和端点，通过 Responses API 单独调用 `gpt-4.1-mini`，会产生模型和搜索工具费用。搜索用量记录在工具回执中。
 
 对话和网页搜索可分别选服务。配置 `BRAVE_SEARCH_API_KEY` 后，使用 `--search-provider brave` 即可启用 Brave 的网页搜索，返回标题、摘要和来源链接。例如使用已配置的 Anthropic 模型：
 
 ```bash
-repocode --sandbox local --provider anthropic --model "$MODEL_ID" --search-provider brave tui
+RepoHarness --sandbox local --provider anthropic --model "$MODEL_ID" --search-provider brave tui
 ```
 
 在 TUI 输入 `/models` 查看服务端模型目录，`/model ID` 和 `/effort high` 设置模型与思考强度；`/effort default` 恢复服务默认值。已有 Run 固定模型配置，切换前先 `/new`。输入 `/permissions ask|write|process|auto` 切换当前任务及本终端后续新任务的写入、进程权限。`auto` 同时允许创建、编辑、补丁和进程执行；已展示的请求仍需处理一次。

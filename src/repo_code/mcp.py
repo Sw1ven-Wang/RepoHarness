@@ -53,7 +53,7 @@ class MCPClient:
         self.process=await asyncio.create_subprocess_exec(sys.executable,"-I","-S",str(Path(__file__).with_name("sandbox_entry.py")),json.dumps(cfg),stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL,start_new_session=True,limit=1_048_576,env={"PATH":"/usr/bin:/bin"})
         self.sandbox.store.put("lease",self.lease,{"id":self.lease,"run_id":self.run_id,"state":"OWNED","pid":self.process.pid,"mode":"mcp","protocol":1})
         self.sandbox._external[self.lease]={"process":self.process,"root":self.root}
-        result=await self._request("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"repo-code","version":"1.5.1"}})
+        result=await self._request("initialize",{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"RepoHarness","version":"1.5.1"}})
         if result.get("protocolVersion") not in {"2025-06-18","2025-03-26"}:await self.close();raise RepoError("MCP_PROTOCOL_UNSUPPORTED")
         await self._send({"jsonrpc":"2.0","method":"notifications/initialized"})
         cursor=None

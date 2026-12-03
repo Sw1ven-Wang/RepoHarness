@@ -6,7 +6,7 @@
 
 1. 停止旧 CLI/SDK/Worker 和它们的子进程；确认没有正在修改工作区的操作。
 2. 用旧版本进行离线私有备份，保存整个旧 state-root。备份含源码、记忆及 Host HMAC key，不能公开上传。
-3. 安装 `dist/repo_code-1.5.1-py3-none-any.whl` 或从源码安装。
+3. 安装 `dist/repoharness-1.5.1-py3-none-any.whl` 或从源码安装。
 4. 指定新的 `--state-root`，重新冻结必要 Contract、重新登记可信 suite；导入确需的用户经验时重新审阅作用域与来源。
 5. 在新环境运行 doctor、离线测试与按需的真实模型 smoke；不要把旧候选成绩视为新版本已通过门禁。
 

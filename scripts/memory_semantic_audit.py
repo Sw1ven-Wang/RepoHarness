@@ -12,7 +12,7 @@ from memory_repair_dev import BudgetAuditProvider
 from evaluate_memory_v2 import provider,write
 from repo_code.context import groups
 from repo_code.memory.models import MemoryProfile
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.models import Budget
 from repo_code.util import digest,canonical
 
@@ -58,7 +58,7 @@ async def main_async(args):
         name=sample['id'];folder={'event-log-debug':'event','historical-cache-refactor':'cache','dependency-invalidates-history':'fee'}[name]
         out=args.output/folder;out.mkdir()
         source=ROOT/'reports/memory-v2-2026-11-01/e2-window16k'/name/'A/input'
-        app=RepoCode(out/'host',p,'local',memory_profile=profile)
+        app=RepoHarness(out/'host',p,'local',memory_profile=profile)
         run=app.new_task(sample['original_messages'][0]['content'],source,budget=Budget(model_calls=3,wall_seconds=600))
         gs=groups(sample['original_messages']);stages=[];last=0;node=None
         try:

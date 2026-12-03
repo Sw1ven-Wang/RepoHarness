@@ -61,7 +61,7 @@ def _http():
     try:
         import httpx
     except ImportError:
-        raise RepoError('SDK_MISSING', 'Install repo-code[chatgpt]') from None
+        raise RepoError('SDK_MISSING', 'Install RepoHarness[chatgpt]') from None
     proxy = chatgpt_proxy()
     return httpx.Client(timeout=30, follow_redirects=False, **({'proxy': proxy} if proxy else {}))
 
@@ -181,7 +181,7 @@ class ChatGPTAuth:
         try:
             import jwt
         except ImportError:
-            raise RepoError('SDK_MISSING', 'Install repo-code[chatgpt]') from None
+            raise RepoError('SDK_MISSING', 'Install RepoHarness[chatgpt]') from None
         discovery = _json_request(client, 'GET', ISSUER + '/.well-known/openid-configuration')
         if discovery.get('issuer') != ISSUER:
             raise RepoError('CHATGPT_INVALID_ISSUER')
@@ -254,7 +254,7 @@ class ChatGPTAuth:
                     self.send_header('Content-Type', 'text/plain; charset=utf-8')
                     self.send_header('Cache-Control', 'no-store')
                     self.end_headers()
-                    self.wfile.write(b'Authorization received. Return to repo-code.' if valid else b'Invalid authorization callback.')
+                    self.wfile.write(b'Authorization received. Return to RepoHarness.' if valid else b'Invalid authorization callback.')
 
             class LoopbackServer(HTTPServer):
                 def get_request(self):
@@ -271,10 +271,10 @@ class ChatGPTAuth:
                           'state': state, 'nonce': nonce, 'code_challenge_method': 'S256',
                           'code_challenge': challenge}
                 if not old.get('client_id'):
-                    params['agent_name_hint'] = 'repo-code'
+                    params['agent_name_hint'] = 'RepoHarness'
                 # Do not put retained ID tokens in printed authorization URLs.
                 url = AUTHORIZE_ENDPOINT + '?' + urlencode(params)
-                notify('Continue with ChatGPT: authorize repo-code to use your ChatGPT plan. Usage is subject to your plan/app limits.')
+                notify('Continue with ChatGPT: authorize RepoHarness to use your ChatGPT plan. Usage is subject to your plan/app limits.')
                 if open_browser:
                     if not webbrowser.open(url):
                         raise RepoError('CHATGPT_BROWSER_FAILED', 'Retry with auth login --no-browser.')
@@ -315,7 +315,7 @@ class ChatGPTAuth:
         with self._lock():
             record = self._read()
             if not record.get('access_token'):
-                raise RepoError('CHATGPT_LOGIN_REQUIRED', 'Run repo-code --auth-root PATH auth login.')
+                raise RepoError('CHATGPT_LOGIN_REQUIRED', 'Run RepoHarness --auth-root PATH auth login.')
             if PLAN_SCOPE not in record.get('scopes', []):
                 raise RepoError('CHATGPT_PLAN_PERMISSION_REQUIRED', 'Run auth login and enable ChatGPT plan usage.')
             if record.get('expires_at', 0) <= time.time() + 60:
@@ -371,4 +371,4 @@ class ChatGPTAuth:
             self._write({k: record[k] for k in ('ext_agent_host_id', 'client_id', 'subject', 'email') if k in record})
         return {'logged_in': False, 'remote_revocation_confirmed': confirmed,
                 'message': 'Signed out locally.' if confirmed else
-                'Signed out locally; remote revocation was not confirmed. Disconnect repo-code in ChatGPT Settings if needed.'}
+                'Signed out locally; remote revocation was not confirmed. Disconnect RepoHarness in ChatGPT Settings if needed.'}

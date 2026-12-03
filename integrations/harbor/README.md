@@ -1,4 +1,4 @@
-# repo-code / Harbor integration
+# RepoHarness / Harbor integration
 
 This optional integration runs the existing `CodingAgent`, `Runtime`, `Broker`,
 `Mutator`, context engine and release configuration on a trusted Host. Only
@@ -20,7 +20,7 @@ trusted evaluation side and are not uploaded during an implementation run.
   socket is a trusted orchestration capability and is never mounted in task
   containers. Do not install or execute generated task code in the controller.
 - `litellm==1.109.0.dev2` is pinned because stable LiteLLM releases at integration
-  time reject OpenAI SDK 3.x. Actual inference uses repo-code's OpenAIProvider.
+  time reject OpenAI SDK 3.x. Actual inference uses RepoHarness's OpenAIProvider.
 - The exact controller dependency resolution and image ID are saved in the
   evaluation report directory. The image is distinct from the official task
   image; task containers keep the official image and dependencies.

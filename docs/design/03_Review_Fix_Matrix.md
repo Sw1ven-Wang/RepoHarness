@@ -1,4 +1,4 @@
-# repo-code v1.5｜历次 Review 修复矩阵与强制反例
+# RepoHarness v1.5｜历次 Review 修复矩阵与强制反例
 
 > 状态：`DESIGN_REVIEW_V1.5`；均为**架构与协议设计**，并非已实现的软件安全测试结果。  
 > 对应：[01｜总体架构](01_repo-code_Architecture_and_Business.md) · [02｜技术与接口契约](02_repo-code_RSI_Technical_Design.md) · [README](README.md)  
@@ -52,11 +52,11 @@
 
 ### 修复背后的事实与项目自己的设计选择
 
-- **pytest 官方文档**确认配置、收集、执行、报告由插件 hook 扩展。此事实支持“同进程判定可能受 DUT 影响”的威胁建模；**外部裁判隔离是 repo-code 设计选择**，并非 pytest 自带的安全模式。[来源](https://docs.pytest.org/en/stable/how-to/writing_plugins.html)
+- **pytest 官方文档**确认配置、收集、执行、报告由插件 hook 扩展。此事实支持“同进程判定可能受 DUT 影响”的威胁建模；**外部裁判隔离是 RepoHarness 设计选择**，并非 pytest 自带的安全模式。[来源](https://docs.pytest.org/en/stable/how-to/writing_plugins.html)
 - **SWE-bench**在容器化环境应用候选 patch 并运行测试；[Anthropic Agent Evals](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)强调隔离 trial、真正的结果检验及抗作弊 grader。[SWE-bench 评测指南](https://github.com/SWE-bench/SWE-bench/blob/main/docs/guides/evaluation.md)。这不证明 Docker/独立解释器自动实现绝对安全，强隔离还须验证 OS 权限。
-- **AWS EC2 Idempotency**公开了稳定 Client Token 以及同 key 不同参数拒绝的设计；**Temporal Activities/Tasks**显示在断线、丢任务和重试之间必须考虑实际执行效果。Broker 本地 Ledger 是 repo-code 自定义实现，不是对任意外部系统的 exactly-once 保证。[AWS](https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html) · [Temporal](https://docs.temporal.io/tasks)
-- **LangGraph Persistence**区分 thread checkpoint 与跨线程 Store；repo-code **额外提出 Run/Trial 快照 pin** 与知识源/index 的哈希依赖。[LangGraph Docs](https://docs.langchain.com/oss/python/langgraph/persistence)
-- **自适应隐藏评测**即使只公开反馈，也可能产生渐进过拟合；repo-code 继续沿用 v1.3 受限反馈和血缘污染规则。[Dwork et al.](https://arxiv.org/abs/1506.02629)
+- **AWS EC2 Idempotency**公开了稳定 Client Token 以及同 key 不同参数拒绝的设计；**Temporal Activities/Tasks**显示在断线、丢任务和重试之间必须考虑实际执行效果。Broker 本地 Ledger 是 RepoHarness 自定义实现，不是对任意外部系统的 exactly-once 保证。[AWS](https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html) · [Temporal](https://docs.temporal.io/tasks)
+- **LangGraph Persistence**区分 thread checkpoint 与跨线程 Store；RepoHarness **额外提出 Run/Trial 快照 pin** 与知识源/index 的哈希依赖。[LangGraph Docs](https://docs.langchain.com/oss/python/langgraph/persistence)
+- **自适应隐藏评测**即使只公开反馈，也可能产生渐进过拟合；RepoHarness 继续沿用 v1.3 受限反馈和血缘污染规则。[Dwork et al.](https://arxiv.org/abs/1506.02629)
 
 ## 2. P1-A 外部裁判必须如何被检验
 
@@ -172,4 +172,4 @@ LIST_UNRESOLVED(run_id)  # Host-only
 - SQLite 的写事务只能保证**同一数据库内的原子排序**；文件系统/外部副作用需要封存交付对象、Workspace Fencing 和实际 OS 隔离，不能只靠 DB CAS。
 - `ADMITTED` 必须在 durable ControlInbox 提交后才向客户端确认；在接纳之前已经发生的交付不能被新目标追溯否定，UI 必须区分已接收与已接纳。
 - 不可用 `check_status=PASSED` 代替可信 `VerificationEvidence` 的 CheckDefinition/Subject/Authority/签名与最终对象绑定。
-- 全部矩阵为未来实现的验收准则；参考模型单测通过也不等于 repo-code 真正的并发/安全实现已通过。
+- 全部矩阵为未来实现的验收准则；参考模型单测通过也不等于 RepoHarness 真正的并发/安全实现已通过。

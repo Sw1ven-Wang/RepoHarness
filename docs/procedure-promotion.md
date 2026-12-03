@@ -1,6 +1,6 @@
 # Native Procedure Draft promotion
 
-`RepoCode.procedure_promotion(runner, release_evaluator=None)` creates a trusted
+`RepoHarness.procedure_promotion(runner, release_evaluator=None)` creates a trusted
 Host coordinator. It is not a model tool and does not enable Memory v2, learning,
 or automatic activation by default. Episode capture and Evidence Selector are
 unchanged.

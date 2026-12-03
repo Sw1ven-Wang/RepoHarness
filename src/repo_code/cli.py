@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from .models import Contract, Budget, Candidate
 from .providers import ScriptedProvider, OpenAIProvider, AnthropicProvider
-from .service import RepoCode
+from .service import RepoHarness
 from .util import RepoError, uid, atomic_write
 
 def output(value):print(json.dumps(value,ensure_ascii=False,indent=2,default=str))
@@ -48,8 +48,8 @@ def provider(args):
     return cls(**options)
 
 def parser():
-    p=argparse.ArgumentParser(prog='repo-code',description='Standalone coding agent with evidence-bound delivery and controlled evolution')
-    p.add_argument('--version',action='version',version='repo-code 1.5.1')
+    p=argparse.ArgumentParser(prog='RepoHarness',description='Standalone coding agent with evidence-bound delivery and controlled evolution')
+    p.add_argument('--version',action='version',version='RepoHarness 1.5.1')
     p.add_argument('--web-search',action='store_true',help='Enable web search (default backend: OpenAI)')
     p.add_argument('--search-provider',choices=['brave','openai'],help='Enable the selected search backend independently of the chat model')
     p.add_argument('--state-root',type=Path,default=Path.home()/'.repo-code')
@@ -204,7 +204,7 @@ async def dispatch(args, *, output=output, terminal=None):
     on_delta = terminal.delta if terminal else None
     if getattr(args,'stream',False):
         on_delta = lambda text: print(text,end='',file=sys.stderr,flush=True)
-    app=RepoCode(args.state_root,model,args.sandbox,args.image,on_delta=on_delta,
+    app=RepoHarness(args.state_root,model,args.sandbox,args.image,on_delta=on_delta,
                  memory_profile=load(memory_path) if memory_path else None,
                  context_compaction=compact_mode, live_compact_profile=compact_profile)
     mcp_servers=[]

@@ -24,7 +24,7 @@ from repo_code.memory.encoders import LocalEncoder
 from repo_code.memory.models import MemoryProfile
 from repo_code.models import Budget, Check, Contract, Requirement, VerificationIntent, Evidence
 from repo_code.providers import ScriptedProvider, model_configuration
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.util import digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,7 +168,7 @@ async def run(args):
         'falsification':'revision2 old file facts must be excluded; original outcomes and all auxiliary errors retained',
         'limitations':['two streams, no population significance','v1 has no native automatic consolidation','all tasks can be solved from current files; no forced memory-only hidden answers']})
     # Validate all authored failing fixtures and gold implementations in real Docker.
-    preflight=RepoCode(work/'preflight',ScriptedProvider(),'docker',images['image'])
+    preflight=RepoHarness(work/'preflight',ScriptedProvider(),'docker',images['image'])
     fixture=[]
     try:
         for task in tasks:
@@ -200,7 +200,7 @@ async def run(args):
                 for path,text in task['files'].items():
                     f=source/path;f.parent.mkdir(parents=True,exist_ok=True);f.write_text(text,encoding='utf-8')
                 selected=profile.model_copy(update={'learning_enabled':learning}) if is_v2 else None
-                app=RepoCode(state,p,'docker',images['image'],memory_profile=selected,memory_encoder=encoder if is_v2 else None)
+                app=RepoHarness(state,p,'docker',images['image'],memory_profile=selected,memory_encoder=encoder if is_v2 else None)
                 if not is_v2:app.agent.context=WindowedContext(app.store,app.runtime,app.agent.context.request_serializer,app.agent.context.output_reserve,app.agent.context.input_scale)
                 before=app.memory.repo.values('memory_versions') if is_v2 else app.store.values('knowledge')
                 run=app.new_task(task['goal'],source,Contract.model_validate(task['contract']),Budget(model_calls=None,tool_calls=tool_cap,wall_seconds=wall_seconds),True,True)

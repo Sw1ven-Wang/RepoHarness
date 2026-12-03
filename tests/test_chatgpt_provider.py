@@ -1,4 +1,4 @@
-"""Offline subscription protocol, OAuth and native repo-code integration checks."""
+"""Offline subscription protocol, OAuth and native RepoHarness integration checks."""
 import asyncio
 import hashlib
 import json
@@ -351,7 +351,7 @@ def test_auth_http_error_identifies_stage_without_logging_body_or_tokens():
 
 @pytest.fixture
 def oidc():
-    jwt = pytest.importorskip('jwt', reason='Install repo-code[chatgpt] for signed OAuth tests')
+    jwt = pytest.importorskip('jwt', reason='Install RepoHarness[chatgpt] for signed OAuth tests')
     pytest.importorskip('cryptography')
     from cryptography.hazmat.primitives.asymmetric import rsa
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -374,7 +374,7 @@ def test_real_pkce_loopback_and_signed_oidc(tmp_path, monkeypatch, oidc, fault):
         browser.update(query)
         assert query['client_id'] == ['dynamic_agent_client']
         assert auth._read()['ext_agent_host_id'] == query['ext_agent_host_id'][0]
-        assert query['agent_name_hint'] == ['repo-code']
+        assert query['agent_name_hint'] == ['RepoHarness']
 
         def redirect():
             # Invalid state must neither consume the listener nor exchange code.

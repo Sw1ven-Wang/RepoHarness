@@ -6,7 +6,7 @@ publication, approval or default activation is performed by this runner.
 from __future__ import annotations
 import argparse,asyncio,contextlib,hashlib,json,shutil,sqlite3,tempfile
 from pathlib import Path
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.providers import ScriptedProvider,model_configuration
 from repo_code.memory.models import MemoryProfile
 from repo_code.memory.working_state import semantic_message
@@ -50,7 +50,7 @@ async def prepare(args):
     root=short_dir('m2e-');image=json.loads((ROOT/'examples/sandbox/validation-config.json').read_text())['image']
     profile=MemoryProfile.model_validate(json.loads(args.profile.read_text(encoding='utf-8'))).model_copy(update={
         'learning_enabled':False,'auxiliary_calls':None,'max_tokens':16000,'reserve_tokens':4096,'safety_tokens':500,'total_token_budget':500000})
-    app=RepoCode(root/'controller',ScriptedProvider(),'docker',image,memory_profile=profile)
+    app=RepoHarness(root/'controller',ScriptedProvider(),'docker',image,memory_profile=profile)
     candidate=app.releases.candidate('memory-v21-response-recovery',{'context_policy':{'kind':'config','max_tokens':16000,'reserve_tokens':4096}},
         'Frozen Memory 2.1 Host response recovery, no cross-task learning, same 16k request budgets',['e2e-source-freeze'])
     vault=HoldoutVault(app.store);cohorts={}
@@ -82,7 +82,7 @@ async def phase(args):
     lock=json.loads((args.output/'evaluation-lock.json').read_text(encoding='utf-8'))
     if lock['source_files']!=source_files():raise RepoError('FROZEN_SOURCE_CHANGED')
     profile=MemoryProfile.model_validate(lock['memory_profile'])
-    app=RepoCode(lock['state_root'],ScriptedProvider(),'docker',lock['image'],memory_profile=profile)
+    app=RepoHarness(lock['state_root'],ScriptedProvider(),'docker',lock['image'],memory_profile=profile)
     candidate=Candidate.model_validate(lock['candidate']);vault=HoldoutVault(app.store)
     out=args.output/args.phase;out.mkdir(exist_ok=False)
     if args.phase=='g4':
@@ -102,7 +102,7 @@ async def phase(args):
                 case=out/(task['id']+'-'+arm);case.mkdir()
                 paid=BudgetAuditProvider(provider(case).inner,case,None,500000)
                 shell=short_dir('m2t-')/'host';clone(lock['template'],shell)
-                service=RepoCode(shell,ScriptedProvider(),'docker',lock['image'],memory_profile=profile,memory_encoder=app.memory.encoder)
+                service=RepoHarness(shell,ScriptedProvider(),'docker',lock['image'],memory_profile=profile,memory_encoder=app.memory.encoder)
                 captured=[]
                 def factory(public):
                     assert set(public)<=set(lock['provider_factory_fields'])

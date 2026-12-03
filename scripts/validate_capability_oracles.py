@@ -8,7 +8,7 @@ import tempfile
 from create_capability_tasks import build
 from repo_code.models import Contract
 from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.util import atomic_write
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ async def validate(args):
     config=json.loads((ROOT/'examples/sandbox/validation-config.json').read_text(encoding='utf-8'))
     tasks,references=build()
     if args.state.exists() and any(args.state.iterdir()):raise ValueError('Use a fresh oracle-validation state directory')
-    app=RepoCode(args.state,ScriptedProvider(),sandbox='docker',image=config['image'])
+    app=RepoHarness(args.state,ScriptedProvider(),sandbox='docker',image=config['image'])
     records=[]
     for task in tasks:
         for kind,files,wanted in [('reference',{**task['files'],**references[task['id']]},True),('initial',task['files'],False)]:

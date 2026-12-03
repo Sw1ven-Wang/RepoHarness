@@ -15,7 +15,7 @@ from repo_code.models import Budget, Check, Contract, Requirement
 from repo_code.memory.models import MemoryProfile
 from repo_code.memory.encoders import LocalEncoder
 from repo_code.memory.working_state import semantic_message
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.util import digest, atomic_write,RepoError
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -71,7 +71,7 @@ class WindowedContext(ContextEngine):
 async def trial(output,task,arm,p,profile,encoder,image,state_root=None,preflight=False,visibility='DEV',release=None,model_call_limit=40):
     folder=output/task['id']/arm;source=folder/'input';source.mkdir(parents=True)
     for path,text in task['files'].items():atomic_write(source/path,text.encode())
-    app=RepoCode(state_root or folder/'host',p,'docker',image=image,memory_profile=profile if arm=='D' else None,memory_encoder=encoder if arm=='D' else None)
+    app=RepoHarness(state_root or folder/'host',p,'docker',image=image,memory_profile=profile if arm=='D' else None,memory_encoder=encoder if arm=='D' else None)
     if arm=='A':app.agent.context=WindowedContext(app.store,app.runtime,app.agent.context.request_serializer,app.agent.context.output_reserve,app.agent.context.input_scale)
     contract=Contract.model_validate(task['contract'])
     run=app.new_task(task['goal'],source,contract,Budget(model_calls=model_call_limit,tool_calls=100,wall_seconds=600),True,True,visibility,release)

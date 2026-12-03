@@ -1,4 +1,4 @@
-# repo-code v1.5.1 实现映射与范围
+# RepoHarness v1.5.1 实现映射与范围
 
 日期：2026-10-31。本文描述随源码交付的实际实现；设计基线不等同于实现证明。真实执行结果见 `../reports/TEST_REPORT.md`。
 
@@ -6,12 +6,12 @@
 
 本版为独立的 Python CLI/SDK Coding Agent，不与 CareerForge 或任何教学产品耦合。工作对象是用户项目副本，可以从空目录开始，产生文件、运行命令、调试、执行注册检查、形成最终交付。原项目只有经过显式 `integrate --confirm` 并通过版本检查后才会改变。
 
-程序采用模块化单体 Host 和受限执行域，不额外引入 Redis、微服务或常驻数据库服务。正常运行、评测和元评测共享相同的 `RepoCode` composition root。
+程序采用模块化单体 Host 和受限执行域，不额外引入 Redis、微服务或常驻数据库服务。正常运行、评测和元评测共享相同的 `RepoHarness` composition root。
 
 ```text
 CLI / Python SDK
        |
-RepoCode → CodingAgent → Broker → Workspace / Sandbox / MCP
+RepoHarness → CodingAgent → Broker → Workspace / Sandbox / MCP
        |         |          |
     Runtime   Context     Operation Ledger
        |         |          |

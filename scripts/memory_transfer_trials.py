@@ -9,7 +9,7 @@ from evaluate_memory_v2 import provider,write
 from repo_code.memory.models import MemoryProfile
 from repo_code.memory.encoders import LocalEncoder
 from repo_code.memory.working_state import semantic_message
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.models import Budget,Contract,Check,Requirement
 from repo_code.acceptance import freeze_contract
 from repo_code.util import digest,atomic_write
@@ -56,7 +56,7 @@ async def main_async(args):
             folder=args.output/sample['id'];source=folder/'source';source.mkdir(parents=True)
             atomic_write(source/'project.json',json.dumps(sample['config']).encode())
             atomic_write(source/'learn.py',b'def project_settings():\n    raise NotImplementedError\n')
-            app=RepoCode(folder/'host',p,'docker',image,memory_profile=profile,memory_encoder=encoder)
+            app=RepoHarness(folder/'host',p,'docker',image,memory_profile=profile,memory_encoder=encoder)
             scope=project_scope(source);empty=app.memory.pin(scope)
             goal='Read project.json and implement learn.project_settings() to return the decoded project configuration dictionary. Keep the file unchanged. Add and run tests.'
             oracle="from learn import project_settings\nassert project_settings()=="+repr(sample['config'])

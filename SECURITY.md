@@ -2,7 +2,7 @@
 
 ## Threat model
 
-repo-code is a local, single-operator tool. The trusted operator, installed Host package, operating system kernel, Python runtime and isolation backend are trusted. Submitted source, test code, LLM content, MCP responses and evolved implementations are not trusted. This is not a multi-tenant hosted service, a formal sandbox proof, or protection against a privileged attacker controlling the Host.
+RepoHarness is a local, single-operator tool. The trusted operator, installed Host package, operating system kernel, Python runtime and isolation backend are trusted. Submitted source, test code, LLM content, MCP responses and evolved implementations are not trusted. This is not a multi-tenant hosted service, a formal sandbox proof, or protection against a privileged attacker controlling the Host.
 
 The authoritative SQLite database, HMAC key, hidden evaluation records, model credentials and Publisher remain outside task mounts. Evolved Python is never imported in the privileged Host. File path allowlists are not substitutes for OS isolation.
 

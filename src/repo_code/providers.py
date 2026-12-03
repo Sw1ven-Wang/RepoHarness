@@ -67,7 +67,7 @@ class OpenAIProvider:
         self.thinking,self.max_tokens,self.temperature=thinking,max_tokens,normalized_temperature
         if client is None:
             try:from openai import AsyncOpenAI
-            except ImportError:raise RepoError("SDK_MISSING","Install repo-code[models]") from None
+            except ImportError:raise RepoError("SDK_MISSING","Install RepoHarness[models]") from None
             key=os.getenv(api_key_env)
             if not key:raise RepoError("API_KEY_MISSING",api_key_env)
             # Avoid optional system Brotli implementations incompatible with the
@@ -151,7 +151,7 @@ class AnthropicProvider:
         self.model,self.max_tokens=model,max_tokens;self.base_url=base_url
         if client is None:
             try:from anthropic import AsyncAnthropic
-            except ImportError:raise RepoError("SDK_MISSING","Install repo-code[models]") from None
+            except ImportError:raise RepoError("SDK_MISSING","Install RepoHarness[models]") from None
             key=os.getenv(api_key_env)
             if not key:raise RepoError("API_KEY_MISSING",api_key_env)
             client=AsyncAnthropic(api_key=key,base_url=base_url,timeout=timeout,max_retries=0)

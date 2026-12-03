@@ -112,7 +112,7 @@ async def test_benchmark_trials_inherit_selected_compaction_profile(tmp_path,mon
     def capture(*args,**kwargs):
         seen.update(kwargs)
         raise Captured()
-    monkeypatch.setattr(evaluation,'RepoCode',capture)
+    monkeypatch.setattr(evaluation,'RepoHarness',capture)
     try:
         runner=evaluation.TrialRunner(app,lambda _:ScriptedProvider())
         with pytest.raises(Captured):

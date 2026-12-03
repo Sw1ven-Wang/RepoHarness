@@ -7,7 +7,7 @@ from evaluate_memory_v2 import provider,write
 from repo_code.memory.models import MemoryProfile
 from repo_code.models import Contract,Check,Requirement,Budget
 from repo_code.acceptance import freeze_contract
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.util import digest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ async def main_async(args):
     src=out/'input';src.mkdir();(src/'main.py').write_text('def answer():\n    return 0\n');(src/'project.json').write_text('{"base":35,"offset":7}\n')
     profile=MemoryProfile.model_validate(json.loads(args.profile.read_text())).model_copy(update={'auto_activate_observations':True})
     image=json.loads((ROOT/'examples/sandbox/validation-config.json').read_text())['image'];p=provider(out)
-    app=RepoCode(out/'host',p,'docker',image,memory_profile=profile)
+    app=RepoHarness(out/'host',p,'docker',image,memory_profile=profile)
     goal='Read project.json and main.py. Repair main.answer() so it returns base + offset using the project configuration. Preserve project.json. Add and run a focused test, then finish.'
     c=freeze_contract(Contract(requirements=[Requirement(id='answer',description=goal)],checks=[Check(id='behavior',kind='function',definition={'module':'main','function':'answer','expected':42})],required_checks=['behavior'],coverage={'answer':['behavior']},protected_paths=['project.json']),'memory-final-integration')
     run=app.new_task(goal,src,c,Budget(model_calls=12,tool_calls=30,wall_seconds=300),True,True)

@@ -30,7 +30,7 @@ def command(app,*args,timeout=30):
 def test_cli_help_and_version():
     for arg in ('--help','--version'):
         p=subprocess.run([sys.executable,'-m','repo_code',arg],capture_output=True,text=True)
-        assert p.returncode==0 and 'repo-code' in p.stdout
+        assert p.returncode==0 and 'RepoHarness' in p.stdout
 
 @pytest.mark.asyncio
 async def test_real_cli_cancel_reaches_process_owner(app,source,contract):

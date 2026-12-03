@@ -1,4 +1,4 @@
-# repo-code v1.5｜技术架构、接口契约与受约束 RSI 实现设计
+# RepoHarness v1.5｜技术架构、接口契约与受约束 RSI 实现设计
 
 > **状态**：`DESIGN_REVIEW_V1.5` · 2026-10-30 · 全部为**待实施规范/示例**，不表示已有源码或实验成果。  
 > **配套文件**：[01｜业务与总体架构设计](01_repo-code_Architecture_and_Business.md)  
@@ -62,7 +62,7 @@
 | P2-E · Meta 候选生成器与评测实例身份冲突 | `MetaCandidateBuilder` 不能看隐藏题；**冻结的** `MetaOptimizerInstance` 只接收被分配题目的 `VisibleMetaProblemEnvelope`，不可见私有 oracle/其他题 |
 | P2-F · Greenfield 缺少初始验收 | 开始编码 Run 前完成 `PRECONTRACT_DISCOVERY → REVIEWABLE → FROZEN` 的行为/接口约定与独立必需检查建立；覆盖不足不得 VERIFIED |
 
-以上为 **repo-code 提议的工程契约**，不是声称 SWE-bench、Codex、Temporal 或 LangGraph 已实现同名对象。
+以上为 **RepoHarness 提议的工程契约**，不是声称 SWE-bench、Codex、Temporal 或 LangGraph 已实现同名对象。
 
 ### 0.2.3 v1.4 → v1.5：第三轮 Review（2 项 P1）
 
@@ -75,7 +75,7 @@
 
 `control_epoch` 是**可信控制状态的单调序列**，不属于随 Run 固定的 `RunManifest` 配置。每次合法控制事件接纳都提升它；冻结的 `TaskSpec/Contract/Release/Knowledge` 仍保持原规则。
 
-工程参照：[SQLite 官方事务与隔离](https://www.sqlite.org/isolation.html)（本地单写事务和 `BEGIN IMMEDIATE`）；[Temporal Updates/消息处理](https://docs.temporal.io/develop/python/message-passing)（区分消息被接纳与处理完成）。**实际 P1-G/P1-H 协议是 repo-code 自行制定的约束**，并非这些项目内置的同名逻辑。
+工程参照：[SQLite 官方事务与隔离](https://www.sqlite.org/isolation.html)（本地单写事务和 `BEGIN IMMEDIATE`）；[Temporal Updates/消息处理](https://docs.temporal.io/develop/python/message-passing)（区分消息被接纳与处理完成）。**实际 P1-G/P1-H 协议是 RepoHarness 自行制定的约束**，并非这些项目内置的同名逻辑。
 
 ### 0.3 系统成功的必要条件
 
@@ -166,9 +166,9 @@ flowchart TB
 
 ### 1.3 参考成熟项目的设计依据
 
-- [OpenAI Codex App Server](https://openai.com/index/unlocking-the-codex-harness/) 区分持久 Thread/Turn、Client/App Server 和 Core，支持进行中的交互及审批；repo-code 在其思路上进一步**人为要求 TaskSpec/Contract 冻结与 successor Run**，不是声称 Codex 自带相同约束。
-- [Running Codex safely](https://openai.com/index/running-codex-safely/) 明确沙箱是技术权限边界、审批决定何时问用户，二者不可互相替代。repo-code 采用 Trusted Broker 加 Worker 的更严格进化代码发布边界。
-- [Claude Code Checkpointing](https://code.claude.com/docs/en/checkpointing) 明确文件快照覆盖范围有限，Shell 等副作用不能被当成通用可回滚事务；因此 repo-code 保守处理未知效果。
+- [OpenAI Codex App Server](https://openai.com/index/unlocking-the-codex-harness/) 区分持久 Thread/Turn、Client/App Server 和 Core，支持进行中的交互及审批；RepoHarness 在其思路上进一步**人为要求 TaskSpec/Contract 冻结与 successor Run**，不是声称 Codex 自带相同约束。
+- [Running Codex safely](https://openai.com/index/running-codex-safely/) 明确沙箱是技术权限边界、审批决定何时问用户，二者不可互相替代。RepoHarness 采用 Trusted Broker 加 Worker 的更严格进化代码发布边界。
+- [Claude Code Checkpointing](https://code.claude.com/docs/en/checkpointing) 明确文件快照覆盖范围有限，Shell 等副作用不能被当成通用可回滚事务；因此 RepoHarness 保守处理未知效果。
 
 ## 2. 技术栈与部署形态（建议）
 
@@ -194,7 +194,7 @@ L0 与 EvolutionWorker 可以先部署为同机**不同进程**，使用同一�
 > 目录名为设计建议；不是已经创建的文件清单。
 
 ```text
-repo-code/
+RepoHarness/
 ├── cli/                        # 会话、任务与版本命令；不拥有执行事实
 ├── api/                        # SDK/传输 DTO、事件流；后续 Web/IDE 接入
 ├── ai/                         # Provider protocol + OpenAI / Anthropic adapters
@@ -469,7 +469,7 @@ def try_commit_delivery(intent, decision):
 
 **客户端确认顺序**：若 `ADMIT_STEERING/ADMIT_CANCEL` 的事务先提交，旧 `try_commit_delivery` 必须因 epoch/状态/待办事件失败；若 `COMMIT_DELIVERY` 先提交，旧交付历史有效，新目标只能作为后续版本处理。不能凭网络包到达时刻宣称两者谁先正式接纳；返回的事件序号与最终提交序号提供可审计顺序。重复同一事件 ID 返回原始接纳状态，不产生新的控制修订。
 
-**工程参考**：SQLite [Isolation](https://www.sqlite.org/isolation.html) 和 [Transaction](https://www.sqlite.org/lang_transaction.html) 提供本地写事务串行化基础；Temporal [Workflow Message Passing](https://docs.temporal.io/develop/python/message-passing) 区分消息接纳与完成。repo-code 的 `control_epoch` 和 `DeliveryRecord` CAS 属于自定义设计，不是直接调用 Temporal 即可获得的语义。
+**工程参考**：SQLite [Isolation](https://www.sqlite.org/isolation.html) 和 [Transaction](https://www.sqlite.org/lang_transaction.html) 提供本地写事务串行化基础；Temporal [Workflow Message Passing](https://docs.temporal.io/develop/python/message-passing) 区分消息接纳与完成。RepoHarness 的 `control_epoch` 和 `DeliveryRecord` CAS 属于自定义设计，不是直接调用 Temporal 即可获得的语义。
 
 ### 4.4 RunManifest：固定一次 Run 的完整执行组合
 
@@ -919,7 +919,7 @@ class NestedOptimizationEpisode(BaseModel):
 
 **隔离不变量**：题库源/隐藏 oracle 在实例文件系统与 Tool Broker 中不可见；每题使用独立目录/存储命名空间、缓存、索引、模型上下文与子 Agent 范围，且输入/输出数据均标记 hidden cohort 私有血缘；禁止跨题复用本次评测产生的长期 Memory、Skill 或 optimizer 状态。只向候选生成者发允许的有限发布裁决，任何借反馈修订后代候选都依 §13.3 的曝光规则换新 cohort。若无新独立题，保持 `meta_self_modify_enabled=false`。
 
-**S6 前 `meta_self_modify_enabled=false`**；可以记录 L1 进化实验/人工研究 MetaOptimizer，但不自动晋升 L2 自改版本。本协议参考独立 Agent Eval 的 clean trial/评价隔离思想；“身份三分”和 envelope 字段是 repo-code 自定标准。
+**S6 前 `meta_self_modify_enabled=false`**；可以记录 L1 进化实验/人工研究 MetaOptimizer，但不自动晋升 L2 自改版本。本协议参考独立 Agent Eval 的 clean trial/评价隔离思想；“身份三分”和 envelope 字段是 RepoHarness 自定标准。
 
 ### 11.4 Meta 层的稳定契约
 
@@ -1170,7 +1170,7 @@ def delivery_verified(delivery, contract, check_registry, evidence_store):
 
 `pytest` 的真实收集、执行、skipped/xfail/xpass/deselected 项目仍须记录，但同进程采集报告的权限等级是 `SANDBOX_IN_PROCESS`，不能被宣称为不可篡改的事实。被测代码/配置/检查定义的变化、Agent 删除或跳过必需测试，均不得“绿色通过”。Trusted Grader 的判断与结果必须由其**独占的受保护存储身份**提交，不能从 DUT 工作区 JSON 文件直接复制一份 `PASSED` 当作正式裁决。
 
-外部裁判只能依据实际可观察行为和覆盖范围作结论，不能解决通用程序等价性问题。类似 SWE-bench 在隔离 Docker 中应用代码补丁并运行 Harness 测试提供了环境隔离的工程参照；本设计进一步要求可信裁判进程不加载被测 Python，是 repo-code 自己的强化规则。
+外部裁判只能依据实际可观察行为和覆盖范围作结论，不能解决通用程序等价性问题。类似 SWE-bench 在隔离 Docker 中应用代码补丁并运行 Harness 测试提供了环境隔离的工程参照；本设计进一步要求可信裁判进程不加载被测 Python，是 RepoHarness 自己的强化规则。
 
 ### 13.2 Progressive Gate：G0—G5 与 Final Holdout 的确切位置
 
@@ -1327,7 +1327,7 @@ Y 的 expected_base=C0 不匹配：CAS 拒绝
 禁止直接将已经测过的 C1 与 C2 组件拼成未验证 C3
 ```
 
-这样保证**实际部署版本就是被评测的版本**，但只在发布、启动、工作区状态和检查范围完整执行这些约束时成立。构建溯源设计借鉴 [SLSA Build Provenance](https://slsa.dev/spec/v1.2/provenance)，记录产物 subject、resolved dependencies 和 builder；并不声称 repo-code 因为记录了摘要就达到了某个 SLSA 安全级别。
+这样保证**实际部署版本就是被评测的版本**，但只在发布、启动、工作区状态和检查范围完整执行这些约束时成立。构建溯源设计借鉴 [SLSA Build Provenance](https://slsa.dev/spec/v1.2/provenance)，记录产物 subject、resolved dependencies 和 builder；并不声称 RepoHarness 因为记录了摘要就达到了某个 SLSA 安全级别。
 
 ## 14. Meta-Evolution 的复杂度与奖励投机保护
 
@@ -1454,7 +1454,7 @@ class EmergencyControlResult(BaseModel):
 | Registry | 两个 worker 竞争同一 Champion Revision | CAS 冲突，只有合法发布可生效 |
 | Production | 发布新 Champion 后旧 Run 继续 | 旧 Run 按原 Manifest 完成、可追溯 |
 
-附带 [`04_Contract_Reference_Tests.py`](04_Contract_Reference_Tests.py) 只验证最小数据契约与 SQLite 事务时序的参考模型，不是 repo-code 的生产代码或跨进程安全证明。
+附带 [`04_Contract_Reference_Tests.py`](04_Contract_Reference_Tests.py) 只验证最小数据契约与 SQLite 事务时序的参考模型，不是 RepoHarness 的生产代码或跨进程安全证明。
 
 所有关键用例先用确定性 Fake Provider/故障注入验证协议，再用真实编码任务评估质量。**安全/恢复协议测试通过 ≠ Coding Agent 的实际任务成功率已经提高**。
 
@@ -1577,34 +1577,34 @@ class EmergencyControlResult(BaseModel):
 - [ActiveSaddler](https://arxiv.org/abs/2610.00906)：Failure Pattern 与受限预算下的优化问题选择。
 - [Darwin Gödel Machine](https://arxiv.org/abs/2505.22954)：候选 Agent 档案与开放式探索；本方案主动限制生产复杂度。
 
-这些工作解决的研究问题不同；repo-code 选择组合其**工程思想**，不声称直接复现算法、已经取得论文分数，或在整体能力上优于 Codex / Claude Code。
+这些工作解决的研究问题不同；RepoHarness 选择组合其**工程思想**，不声称直接复现算法、已经取得论文分数，或在整体能力上优于 Codex / Claude Code。
 
 本轮专项成熟实践参照：
 
 - [pytest Plugin Hooks](https://docs.pytest.org/en/stable/how-to/writing_plugins.html)：证明 pytest 的配置、收集、执行与报告涉及可扩展的 Hook；不能据此断言同进程结果本身具备强防篡改能力。
 - [SWE-bench Evaluation Guide](https://github.com/SWE-bench/SWE-bench/blob/main/docs/guides/evaluation.md)：隔离容器中应用补丁并运行真实测试；为独立 task/environment 评测提供参照，而非严格的安全证明。
 - [AWS Idempotency](https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html) / [Temporal Tasks](https://docs.temporal.io/tasks)：稳定请求 token、重复参数校验与不确定执行的恢复经验。
-- [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)：短期 thread checkpoint 与跨 thread store 的区分，启发按 Run 冻结长期知识输入；Run Pin 是 repo-code 更严格的自定义约束。
+- [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)：短期 thread checkpoint 与跨 thread store 的区分，启发按 Run 冻结长期知识输入；Run Pin 是 RepoHarness 更严格的自定义约束。
 - [Anthropic Agent Evals](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)：评价真实外部结果、独立试验环境、先定义验收与避免脆弱/易作弊 grader。
 
 ## 附录 B：与上一版文档的关系
 
-本设计继承 `repo-code Design Package v1.1` 与 v1.2 中 Task / Run / Approval / Artifact、Change IR、Context、Skill、Eval Data 和隔离的可用定义，并以本 **v1.4 的外部可信裁判、分层 Subject 验收、Broker 操作恢复、知识快照、Meta 身份分离与 Greenfield 契约建立规则**覆盖此前冲突的描述。正式开发前仍需要统一接口冻结审查。
+本设计继承 `RepoHarness Design Package v1.1` 与 v1.2 中 Task / Run / Approval / Artifact、Change IR、Context、Skill、Eval Data 和隔离的可用定义，并以本 **v1.4 的外部可信裁判、分层 Subject 验收、Broker 操作恢复、知识快照、Meta 身份分离与 Greenfield 契约建立规则**覆盖此前冲突的描述。正式开发前仍需要统一接口冻结审查。
 
 ---
 
-**文档结论（v1.4 第二轮修复审查）**：repo-code 的 RSI 不以无限扩展模块数量为目标，而是以**真实问题驱动的最小修改 + 渐进式可复现实验 + 复杂度预算 + 可信发布**，长期提升 Coding Agent 的有效工作能力；L2 可以优化优化器自身，但永远不能修改自己的可信裁判，也不会引入新的管理层级。
+**文档结论（v1.4 第二轮修复审查）**：RepoHarness 的 RSI 不以无限扩展模块数量为目标，而是以**真实问题驱动的最小修改 + 渐进式可复现实验 + 复杂度预算 + 可信发布**，长期提升 Coding Agent 的有效工作能力；L2 可以优化优化器自身，但永远不能修改自己的可信裁判，也不会引入新的管理层级。
 
 
 ## 附录 C：2026-10-30 外部成熟系统与评测方法参照
 
-**来源事实**与**repo-code 自行设计的更强约束**须区分：以下来源提供边界思路，未声称现成项目具备本规范的 ReleaseManifest CAS、hidden 污染传递或演化代码沙箱方案。
+**来源事实**与**RepoHarness 自行设计的更强约束**须区分：以下来源提供边界思路，未声称现成项目具备本规范的 ReleaseManifest CAS、hidden 污染传递或演化代码沙箱方案。
 
 1. [Codex App Server](https://openai.com/index/unlocking-the-codex-harness/)：Thread/Turn 分离、事件通知、双向审批与继续；用于启发任务继承与可恢复执行边界。
 2. [Codex Sandboxing and Approvals](https://openai.com/index/running-codex-safely/)：执行隔离与审批是两种不同控制，不能把白名单视为 OS 强隔离。
 3. [Claude Code Checkpointing](https://code.claude.com/docs/en/checkpointing)：检查点覆盖文件编辑历史但不代表任意外部副作用安全回滚；因此 successor Run 需先对账。
 4. [Anthropic: Demystifying Evals for AI Agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)：评价真实环境结果、记录 Trial/Trace、区分能力与回归，支持被测源码/实际结果绑定的方案。
 5. [pytest Test Discovery](https://docs.pytest.org/en/stable/example/pythoncollection.html)：`--ignore`/`--deselect` 与配置改变收集范围，必须记录实际执行节点与受保护检查定义。
-6. [SLSA Provenance v1.2](https://slsa.dev/spec/v1.2/provenance)：对 Artifact Subject、构建来源与依赖进行追踪；repo-code 借鉴内容寻址发布的可核验思想，不作 SLSA 达标宣称。
+6. [SLSA Provenance v1.2](https://slsa.dev/spec/v1.2/provenance)：对 Artifact Subject、构建来源与依赖进行追踪；RepoHarness 借鉴内容寻址发布的可核验思想，不作 SLSA 达标宣称。
 7. [GitHub Protected Environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)：独立部署审核/权限门禁启发 Publisher/审批隔离。
-8. [Dwork et al., The Reusable Holdout](https://arxiv.org/abs/1506.02629)：适应性反复使用 holdout 会破坏评测有效性；repo-code 选择不复用已泄漏 cohort 的保守数据策略。
+8. [Dwork et al., The Reusable Holdout](https://arxiv.org/abs/1506.02629)：适应性反复使用 holdout 会破坏评测有效性；RepoHarness 选择不复用已泄漏 cohort 的保守数据策略。

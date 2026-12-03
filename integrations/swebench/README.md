@@ -30,7 +30,7 @@ Docker socket、Host 目录、API Key 和评测材料仍只位于可信控制侧
 
 网络策略写入 Sandbox identity、Release、预检清单及逐题 Run 记录。
 预检后切换网络策略会被拒绝，需要新预检和新实验标识。模型会被明确告知是否可联网。
-原生 repo-code Sandbox 及其 G4 断网策略不因本目录改变。
+原生 RepoHarness Sandbox 及其 G4 断网策略不因本目录改变。
 
 联网验证只创建临时任务容器，执行 DNS、PyPI HTTPS、`pip download sqlfluff==0.7.0 --no-deps`
 并核对官方 PyPI SHA-256；不安装该包，不替换基线源码，不调用模型。

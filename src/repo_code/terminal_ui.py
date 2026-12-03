@@ -38,7 +38,7 @@ COMMANDS = {
     '/allow-file': '本次任务允许写入当前文件',
     '/deny': '拒绝当前操作',
     '/finish': '结束当前对话',
-    '/quit': '退出 repocode',
+    '/quit': '退出 RepoHarness',
 }
 STYLE = Style.from_dict({
     'accent': '#d58d71 bold',
@@ -68,9 +68,9 @@ def welcome(args, columns, accent):
     path = str(args.workspace.resolve())
     if path.startswith(str(Path.home()) + '/'):
         path = '~' + path[len(str(Path.home())):]
-    title = ' repocode v1.5.1 '
+    title = ' RepoHarness v1.5.1 '
     if columns <= len(title) + 4:
-        print(accent('repocode'))
+        print(accent('RepoHarness'))
         return
     print(accent('╭─' + title + '─' * (width - len(title) - 3) + '╮'))
     model = f'{args.model or args.provider} · {args.sandbox}'

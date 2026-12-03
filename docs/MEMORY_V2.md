@@ -8,9 +8,9 @@
 
 ```python
 import json
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 profile = json.load(open("examples/memory/profile.json", encoding="utf-8"))
-app = RepoCode(state_root, configured_provider, sandbox="docker",
+app = RepoHarness(state_root, configured_provider, sandbox="docker",
                image=pinned_task_image, memory_profile=profile)
 # app.new_task(...)；await app.execute(run_id)
 # 使用结束时 app.close() 关闭离线编码 worker。

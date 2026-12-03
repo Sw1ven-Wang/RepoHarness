@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from .models import Assistant,ToolCall,Contract,Check,Requirement,Budget
 from .providers import ScriptedProvider
-from .service import RepoCode
+from .service import RepoHarness
 from .acceptance import freeze_contract
 from .observation import Observer
 from .governance import HoldoutVault
@@ -54,7 +54,7 @@ async def run_demo(state_root,output,sandbox='auto',image=None):
     output=Path(output).absolute()
     if output.exists() and any(output.iterdir()):raise RepoError('DEMO_OUTPUT_MUST_BE_EMPTY')
     output.mkdir(parents=True,exist_ok=True)
-    app=RepoCode(state_root,coding_fixture(),sandbox,image)
+    app=RepoHarness(state_root,coding_fixture(),sandbox,image)
     app.store.put('operator_config','integration',{'enabled':True,'reviewer':'EXPLICIT OFFLINE DEMO ONLY'})
     fixture=task_fixture('source-demo');contract=Contract.model_validate(fixture['contract']);sources=[]
     for i in range(2):

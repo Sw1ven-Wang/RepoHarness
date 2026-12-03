@@ -23,7 +23,7 @@ def main():
     p.add_argument('--restrict-recorded-sources',action='store_true',help='Explicit counterfactual fixture: discard recorded claims outside the new prefix; not an exact API replay')
     args=p.parse_args();args.output.mkdir(parents=True,exist_ok=False)
     sys.path.insert(0,str(args.source_root.resolve()/'src'))
-    from repo_code.service import RepoCode
+    from repo_code.service import RepoHarness
     from repo_code.providers import OpenAIProvider
     from repo_code.models import Assistant
     from repo_code.memory.models import MemoryProfile
@@ -57,7 +57,7 @@ def main():
                 'scoped_fixture':args.restrict_recorded_sources,'discarded_outside_new_prefix':removed,'response_digest':digest(text)})
             return Assistant(text=text,usage={})
     encoder=LocalEncoder(profile.encoder)
-    app=RepoCode(shadow,AuditProvider(),'local',memory_profile=profile,memory_encoder=encoder)
+    app=RepoHarness(shadow,AuditProvider(),'local',memory_profile=profile,memory_encoder=encoder)
     app.runtime.remaining_seconds=lambda run_id:600
     # Current codec defaults may add a field: rebind only the shadow profile.
     with app.store.tx() as c:

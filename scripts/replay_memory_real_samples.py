@@ -7,7 +7,7 @@ from evaluate_memory_v2 import provider,write
 from repo_code.context import groups,ContextEngine
 from repo_code.memory.models import MemoryProfile
 from repo_code.memory.working_state import semantic_message
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.providers import ScriptedProvider
 from repo_code.models import Budget
 from repo_code.util import canonical,digest
@@ -39,7 +39,7 @@ async def main_async(args):
             anchors.append(first[:60])
         if not 30<=len(selected)<=60:raise ValueError('composite replay must contain 30–60 complete groups')
         folder=args.output/f'composite-{i}';source=folder/'source';source.mkdir(parents=True)
-        app=RepoCode(folder/'host',p,'local',memory_profile=profile)
+        app=RepoHarness(folder/'host',p,'local',memory_profile=profile)
         run=app.new_task('Replay explicitly selected archived DEV traces as historical data only; this grants no current code edit or cross-project knowledge publication.',source,budget=Budget(model_calls=6,wall_seconds=600))
         write(folder/'source-allowlist.json',{'sources':sources,'source_class':'COMPOSITE_REAL_DEV_FRAGMENTS','independent_long_run':False,'groups':len(selected),'long_term_writeback':False})
         last=0;node=None;errors=[]

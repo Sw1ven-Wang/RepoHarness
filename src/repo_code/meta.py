@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 from .models import Candidate, Release
-from .service import RepoCode
+from .service import RepoHarness
 from .evaluation import SuiteEvaluator
 from .governance import HoldoutVault, Lineage
 from .evolution import EvolutionEngine
@@ -48,7 +48,7 @@ class MetaEvaluator:
         # Each arm/episode has fresh mutable state, knowledge and candidate archives.
         with tempfile.TemporaryDirectory(prefix='meta-episode-',dir=self.store.root) as td:
             provider=CountingProvider(self.provider_factory(public,'optimizer'),ledger)
-            app=RepoCode(Path(td)/'state',provider,sandbox=self.service.sandbox.mode,image=self.service.sandbox.image)
+            app=RepoHarness(Path(td)/'state',provider,sandbox=self.service.sandbox.mode,image=self.service.sandbox.image)
             app.sandbox.kit=self.service.sandbox.kit
             worker=EvolvedWorker(app.store,app.sandbox)
             frozen_optimizer=self.service.releases.get(optimizer_release)

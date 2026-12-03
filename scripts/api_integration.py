@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 from repo_code.models import Budget
 from repo_code.providers import OpenAIProvider
-from repo_code.service import RepoCode
+from repo_code.service import RepoHarness
 from repo_code.tool_models import definitions
 from repo_code.util import RepoError, atomic_write
 
@@ -106,7 +106,7 @@ async def l0_file_diagnostic(provider):
         root=Path(temp);source=root/'source';source.mkdir()
         original='def answer():\n    return 0\n'
         (source/'main.py').write_text(original,encoding='utf-8')
-        app=RepoCode(root/'state',provider,sandbox='local')
+        app=RepoHarness(root/'state',provider,sandbox='local')
         task=app.new_task('Read main.py, then edit answer() so it returns integer 42. '
             'Use read and edit tools. Do not run any process, delegate, or call MCP. '
             'After editing, finish with a short final message. This is a file-only diagnostic.',

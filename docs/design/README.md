@@ -1,4 +1,4 @@
-# repo-code Design v1.5 — 第三轮 Review Remediation
+# RepoHarness Design v1.5 — 第三轮 Review Remediation
 
 **日期**：2026-10-30  
 **状态**：`DESIGN_REVIEW_V1.5`（只完成设计与协议修订，未实现项目代码，未运行端到端安全/性能实验）  
@@ -47,7 +47,7 @@
 - [LangGraph Persistence](https://docs.langchain.com/oss/python/langgraph/persistence)
 - [Adaptive Holdout Reuse](https://arxiv.org/abs/1506.02629)
 
-> 以上来源提供参考机制，**不能视为那些系统已经实现 repo-code 的完整信任/评测/发布协议**。
+> 以上来源提供参考机制，**不能视为那些系统已经实现 RepoHarness 的完整信任/评测/发布协议**。
 
 - [SQLite 官方隔离说明](https://www.sqlite.org/isolation.html)
 - [SQLite 官方事务协议](https://www.sqlite.org/lang_transaction.html)

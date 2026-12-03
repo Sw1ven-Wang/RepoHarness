@@ -16,7 +16,7 @@ from .acceptance import freeze_contract
 from .evolved import EvolvedWorker
 from .models import Assistant, Budget, Check, Contract, Requirement, ToolCall
 from .providers import ScriptedProvider
-from .service import RepoCode
+from .service import RepoHarness
 from .util import Faults, RepoError, digest, uid
 
 G4_PROTOCOL = "candidate-bound-regression-v1"
@@ -61,7 +61,7 @@ class CandidateRegression:
         release = service.releases.get(candidate.candidate_release_digest)
         cases = []
         with tempfile.TemporaryDirectory(prefix="g4-regression-", dir=service.store.root) as folder:
-            app = RepoCode(Path(folder) / "state", ScriptedProvider(),
+            app = RepoHarness(Path(folder) / "state", ScriptedProvider(),
                            service.sandbox.mode, service.sandbox.image)
             app.sandbox.kit = service.sandbox.kit
             for ref in [*release.components.values(), release.build_attestation_digest]:
