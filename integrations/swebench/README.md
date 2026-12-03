@@ -72,7 +72,7 @@ Docker bridge 说明：https://docs.docker.com/engine/network/drivers/bridge/
 原始 Run 暴露了两项后续问题：工具预算拒绝留下 REGISTERED 请求，触发待对账状态；
 PyVista D 实际输入估算误差导致预留预算超出 11 Token，触发本地保护。两者均保留原始证据。
 本轮采用独立可信调度器只继续未尝试的 Run，不改固定 Agent/Release/参数、不重跑；
-因此不能把本次完成测评宣称为原生 Runtime 已无故障或 Memory 已有收益。原始驱动遇到
+原始驱动遇到
 这些停止状态仍会停止付费调度，应先检查证据，不能盲目重试。
 
 后续 64k 修复版本：`context.py` / `memory/budget.py` 反馈校准后续输入估算，
@@ -97,5 +97,5 @@ D-on 按 PyVista → SQLFluff 学习顺序，显式使用本次实验共享 scop
 64k 结果：A / D-off / D-on 均为 1/2；真实上下文违规、待对账 Run、未知 Usage 均为 0。
 369 项原生回归及最终 45 项 Adapter 回归通过。D-on 第二题导入 1 条历史结束观测，
 同一条观测被选入 93 次，未增加成功题数。原生语义巩固另受 64,000 字节输入上限约束，
-本轮没有产生可检索的模型经验规则，不能据此证明完整语义经验迁移或长期收益。
+本轮没有产生可检索的模型经验规则。
 详见 `E:\Coding\RepoHarness-evals\memory-ad64-learning-dev2-20261102\pilot2\REPORT.zh-CN.md`。

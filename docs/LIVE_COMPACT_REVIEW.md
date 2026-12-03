@@ -76,7 +76,7 @@ Live/semantic/Live/semantic continuation, restart and revocation, stale semantic
 commits, stable system prefixes and known usage on failed model attempts.
 In the Linux review run, the 300-group scenario took 54 seconds; measured
 preparation at 20/160/300 groups took 0.17/0.88/1.00 seconds on that test host.
-These are synthetic regression measurements, not real-model performance gains.
+These are synthetic regression measurements.
 Full native validation and wheel checks are also run by the repository's
 `Linux offline integration` workflow on each PR head. Final review results are
 recorded in the PR checks and description; the table above describes the

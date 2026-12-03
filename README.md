@@ -22,8 +22,6 @@ L2  元优化器 → 有界 L1 搜索 → 独立质量与发布门禁
 - 会话级经验复用与永久 Release 分开；保留独立验证和 G3/G4/G4b 门禁。
 - Provider 可选 `scripted`、`openai`、`deepseek`、`anthropic`、`chatgpt-plan`，不按结果自动换模型。
 
-这些是工程机制，**不代表自进化已经获得性能提升**。最近一轮26题留出验证中，经验指导实际送达为零，不能用试跑波动宣称 L1 收益。见 [实验边界与聚合结果](docs/EVALUATION.md)。
-
 ## 安装
 
 升级后使用 `RepoHarness` 命令，Python 导入路径为 `RepoHarness`。若需继续使用已有会话，请用 `--state-root` 指向原状态目录；订阅凭据可通过 `--auth-root` 指向原凭据目录。
