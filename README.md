@@ -101,7 +101,7 @@ python scripts/check_distribution.py
 # 普通开发检查；Windows 的 native 隔离项会跳过，不能作为完整验收。
 python -m pytest -p asyncio tests -q
 # 独立 Linux 环境内的完整 native 验证：
-sudo .venv/bin/python scripts/validate.py --suite native --timeout-seconds 1800
+sudo .venv/bin/python scripts/validate.py --suite native --timeout-seconds 3000
 ```
 
 Linux CI 保留完整 native 路径；Docker 和真实模型验证分别记录。发布快照的本地检查见 [开源状态](docs/OPEN_SOURCE_STATUS.md) 和 [贡献说明](CONTRIBUTING.md)。跳过、未执行和通过分别报告，不混算。

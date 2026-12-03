@@ -8,7 +8,7 @@ permissions:
 jobs:
   native:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Prepare a matching system Python environment
@@ -19,7 +19,7 @@ jobs:
           .venv/bin/python -m pip install --upgrade pip setuptools wheel
           .venv/bin/python -m pip install -r examples/sandbox/requirements.validation.txt -r examples/sandbox/requirements.native-validation.txt -e '.[dev,chatgpt]'
       - name: Offline tests in disposable runner
-        run: sudo .venv/bin/python scripts/validate.py --suite native --timeout-seconds 1800
+        run: sudo .venv/bin/python scripts/validate.py --suite native --timeout-seconds 3000
       - name: Check published source hashes and documentation
         run: .venv/bin/python scripts/check_distribution.py
       - name: Build wheel

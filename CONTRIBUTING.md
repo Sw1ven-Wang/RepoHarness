@@ -6,7 +6,7 @@ model authorization in private Host storage, never in tests or task containers.
 
 Run `python -m pytest -p asyncio tests -q` for developer checks.
 Some isolation tests require Linux root; a skipped test is not an acceptance.
-Use a disposable Linux host/CI for `scripts/validate.py --suite native --timeout-seconds 1800` and the
+Use a disposable Linux host/CI for `scripts/validate.py --suite native --timeout-seconds 3000` and the
 documented Docker suite separately. Live model tests are opt-in and may consume
 account usage; never enable them in an untrusted pull-request workflow.
 

@@ -32,7 +32,9 @@ def main():
         command=[sys.executable,'-m','pytest','-p','pytest_asyncio.plugin',*selection,'-q','--tb=short','--junitxml='+str(xml)]
         with log.open('w',encoding='utf-8') as out:
             try:result=subprocess.run(command,cwd=root,env=env,stdout=out,stderr=subprocess.STDOUT,timeout=args.timeout_seconds);code=result.returncode
-            except subprocess.TimeoutExpired:code=124
+            except subprocess.TimeoutExpired:
+                code=124
+                print(f"Offline {args.suite} suite timed out after {args.timeout_seconds} seconds.",file=out)
         counts={'cases':0,'skipped':0,'failures':0,'errors':0}
         if xml.exists():
             tree=ET.parse(xml)
