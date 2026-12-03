@@ -3,9 +3,9 @@ import json
 
 import pytest
 
-from repo_code.models import Assistant,ToolCall,Budget
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
+from RepoHarness.models import Assistant,ToolCall,Budget
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
 
 
 @pytest.mark.asyncio
@@ -17,7 +17,7 @@ async def test_invalid_process_timeout_returns_field_limit_without_execution(tmp
                 arguments={'argv':['python','-c','raise RuntimeError("must not run")'],'timeout':10000})])
         feedback=json.loads(messages[-1]['content']);received.append(feedback)
         return Assistant(text='The timeout was invalid; no process was executed.')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(handler=reply),sandbox='local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(handler=reply),sandbox='local')
     work=tmp_path/'work';work.mkdir()
     run=app.new_task('Exercise invalid timeout feedback',work,budget=Budget(model_calls=2),authorize_process=True)
     result=await app.execute(run['id'])

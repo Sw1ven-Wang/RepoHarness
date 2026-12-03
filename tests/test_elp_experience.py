@@ -1,15 +1,15 @@
 """R4 scoped retrieval, deterministic decisions and atomic immutable revisions."""
 import copy,json
 import pytest
-from repo_code.episodes import EpisodeBuilder
-from repo_code.memory.curation import EpisodeCuration
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.retrieval import DynamicRetriever
-from repo_code.memory.experience import ExperienceConsolidation
-from repo_code.models import Release
-from repo_code.util import RepoError,digest
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.memory.curation import EpisodeCuration
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.retrieval import DynamicRetriever
+from RepoHarness.memory.experience import ExperienceConsolidation
+from RepoHarness.models import Release
+from RepoHarness.util import RepoError,digest
 from test_review_workflow import setup,tool
 from test_elp_curator import provider,claim,PROCEDURE
 
@@ -238,7 +238,7 @@ async def test_invalid_source_never_reaches_or_returns_from_ranker(tmp_path,faul
         current,facts=approved_fixture(app,owner,source,a)
         if fault=='revoke':owner.repo.revoke(lid)
         if fault=='hidden':
-            from repo_code.governance import Lineage
+            from RepoHarness.governance import Lineage
             Lineage(app.store).expose(lid,'final','protected-family')
         if fault=='tamper':
             with app.store.tx() as c:

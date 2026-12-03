@@ -1,7 +1,7 @@
 """Known incompatibility must dominate unknown or historical metadata."""
 import pytest
-from repo_code.memory.retrieval import applicability
-from repo_code.util import RepoError
+from RepoHarness.memory.retrieval import applicability
+from RepoHarness.util import RepoError
 from test_memory_v2_contracts import memory_app,proposal,activate,state
 
 

@@ -5,7 +5,7 @@ This does not replace clean-baseline patch export or official grading.
 """
 import re
 from pathlib import PurePosixPath
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 from regression_fixtures import RuleFixtureAddition
 from export_policy import VerifierResetPolicy
 
@@ -32,7 +32,7 @@ class PublicTestWritePolicy:
                 after = store.read_blob(after_ref) if after_ref else None
                 if before == after: continue
                 parts = PurePosixPath(name).parts
-                if any(p in {'.git', '.repo-code', '.github'} for p in parts):
+                if any(p in {'.git', '.repo-code', '.RepoHarness', '.github'} for p in parts):
                     raise RepoError('PATCH_CONTROL_PATH_DENIED', 'Task control files are protected; keep the candidate focused on implementation.')
                 if parts[-1] in {'pytest.ini', 'tox.ini', 'conftest.py', 'setup.cfg', 'pyproject.toml'}:
                     raise RepoError('PATCH_TEST_OR_JUDGE_CHANGE_DENIED', 'Evaluation configuration is protected. Add an independent regression test without modifying test configuration.')

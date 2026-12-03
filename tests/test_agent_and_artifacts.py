@@ -2,12 +2,12 @@ import json
 import zipfile
 from pathlib import Path
 import pytest
-from repo_code.models import Assistant,ToolCall,Check,Contract,Requirement,Subject,Budget
-from repo_code.acceptance import freeze_contract
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.delivery import Delivery
-from repo_code.util import RepoError
+from RepoHarness.models import Assistant,ToolCall,Check,Contract,Requirement,Subject,Budget
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.delivery import Delivery
+from RepoHarness.util import RepoError
 from conftest import new_run,make_contract
 
 def assistant_tool(name,args,tid='c'):return Assistant(tool_calls=[ToolCall(id=tid,name=name,arguments=args)])
@@ -53,7 +53,7 @@ async def test_pending_approval_resume_keeps_original_tool_call(app,source,contr
     run=app.new_task('answer',source,contract)
     first=await app.execute(run['id']);assert first['state']=='WAITING_APPROVAL'
     pending=app.store.get('pending_turn',run['id'])
-    from repo_code.models import OperationRequest
+    from RepoHarness.models import OperationRequest
     req=OperationRequest.model_validate(pending['requests'][0]);app.broker.approve(req.key)
     result=await app.execute(run['id']);assert result['state']=='SUCCEEDED'
     assert app.runtime.run(run['id'])['data']['budget_used']['tool_calls']==1

@@ -1,9 +1,9 @@
 """Model-visible LF snippets must edit Windows CRLF files without changing EOLs."""
 import pytest
 
-from repo_code.storage import Store
-from repo_code.util import RepoError,digest
-from repo_code.workspace import Workspace,Mutator
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError,digest
+from RepoHarness.workspace import Workspace,Mutator
 
 
 def mutator(tmp_path,raw):

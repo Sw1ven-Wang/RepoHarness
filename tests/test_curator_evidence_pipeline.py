@@ -1,15 +1,15 @@
 """Protocol fixtures are synthetic DEV observations, not model efficacy evidence."""
 import copy,json
 import pytest
-from repo_code.util import digest,now,RepoError,uid
-from repo_code.episodes import EpisodeBuilder
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.evidence_pipeline import EvidencePipeline,CORE_ROLES,validate_metadata,adapt_legacy_metadata,clipped
-from repo_code.memory.causal_curation import CausalCuration
-from repo_code.models import Assistant
-from repo_code.providers import ScriptedProvider
+from RepoHarness.util import digest,now,RepoError,uid
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.evidence_pipeline import EvidencePipeline,CORE_ROLES,validate_metadata,adapt_legacy_metadata,clipped
+from RepoHarness.memory.causal_curation import CausalCuration
+from RepoHarness.models import Assistant
+from RepoHarness.providers import ScriptedProvider
 from test_review_workflow import setup
 
 def emit(app,run,tool,args,body):
@@ -297,7 +297,7 @@ async def test_cancel_during_expansion_keeps_no_partial_claim(tmp_path,monkeypat
 async def test_hidden_cohort_exposure_blocks_new_episode_and_expansion(tmp_path):
     app,run,old,eid,owner,ids=await prepared(tmp_path)
     try:
-        from repo_code.governance import Lineage
+        from RepoHarness.governance import Lineage
         Lineage(app.store).expose(ids['diagnostic'],'final','family')
         with pytest.raises(RepoError):EvidencePipeline(owner).build(eid)
     finally:app.close()
@@ -322,8 +322,8 @@ async def test_large_create_and_incomplete_hunk_function_remain_bounded(tmp_path
 @pytest.mark.parametrize('review',['missing','forged','stale','approved'])
 async def test_skill_s1_requires_independent_semantic_review(tmp_path,review):
     from types import SimpleNamespace
-    from repo_code.capabilities import CapabilityRouter
-    from repo_code.skill_validation import SkillValidator
+    from RepoHarness.capabilities import CapabilityRouter
+    from RepoHarness.skill_validation import SkillValidator
     app,run,old,eid,owner,ids=await prepared(tmp_path)
     try:
         report=await owner.curate_episode(eid,provider(lambda v,i:{'status':'COMPLETE','claims':[procedure(v)]}))

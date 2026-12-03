@@ -1,9 +1,9 @@
 import copy
 import pytest
-from repo_code.commands import command_evidence
-from repo_code.execution_evidence import bind_execution,valid_execution
-from repo_code.storage import Store
-from repo_code.cost_metrics import trial_cost,aggregate_cost,compare_cost
+from RepoHarness.commands import command_evidence
+from RepoHarness.execution_evidence import bind_execution,valid_execution
+from RepoHarness.storage import Store
+from RepoHarness.cost_metrics import trial_cost,aggregate_cost,compare_cost
 
 
 @pytest.mark.parametrize('code',['assert True','if False:\n assert False',

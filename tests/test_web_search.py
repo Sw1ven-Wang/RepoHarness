@@ -4,18 +4,18 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from repo_code.models import ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError
-from repo_code.web_search import search_web
+from RepoHarness.models import ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError
+from RepoHarness.web_search import search_web
 
 
 @pytest.mark.asyncio
 async def test_search_registration_and_receipt(tmp_path):
     workspace = tmp_path / 'work'
     workspace.mkdir()
-    app = RepoCode(tmp_path / 'state', ScriptedProvider(), 'local')
+    app = RepoHarness(tmp_path / 'state', ScriptedProvider(), 'local')
     try:
         run = app.new_task('Find documentation', workspace)
         call = ToolCall(id='search', name='web.search', arguments={'query': 'Python Path.cwd docs'})
@@ -55,7 +55,7 @@ async def test_uncited_answer_is_not_search_evidence():
 
 @pytest.mark.asyncio
 async def test_brave_search_without_openai(monkeypatch):
-    from repo_code.web_search import configure_search
+    from RepoHarness.web_search import configure_search
     from unittest.mock import MagicMock
     monkeypatch.delenv('OPENAI_API_KEY', raising=False)
     monkeypatch.delenv('BRAVE_SEARCH_API_KEY', raising=False)
@@ -63,7 +63,7 @@ async def test_brave_search_without_openai(monkeypatch):
         configure_search('brave', 'anthropic', object())
     monkeypatch.setenv('BRAVE_SEARCH_API_KEY', 'test-only')
     conn = MagicMock()
-    monkeypatch.setattr('repo_code.web_search.HTTPSConnection', lambda host, timeout: conn)
+    monkeypatch.setattr('RepoHarness.web_search.HTTPSConnection', lambda host, timeout: conn)
     conn.getresponse.return_value.status = 200
     conn.getresponse.return_value.read.return_value = b'{"web":{"results":[{"url":"https://example.org","description":"Found"}]}}'
     search = configure_search('brave', 'anthropic', object())

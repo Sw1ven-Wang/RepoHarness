@@ -4,8 +4,8 @@ import re
 import shlex
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from repo_code.util import RepoError
-from repo_code.workspace import relative_path
+from RepoHarness.util import RepoError
+from RepoHarness.workspace import relative_path
 
 
 @dataclass(frozen=True)

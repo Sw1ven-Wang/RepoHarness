@@ -5,7 +5,7 @@ import pytest
 from adapter import patch_from_workspace
 from export_policy import VerifierResetPolicy
 from test_adapter import baseline, git
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 
 def setup_case(tmp_path):

@@ -120,6 +120,3 @@ class RepoHarness:
             if current and current["generation"]==generation:
                 self.store.put("executor_endpoint",run_id,{"generation":generation,"state":"CLOSED"})
             await asyncio.to_thread(server.close)
-
-
-RepoCode = RepoHarness

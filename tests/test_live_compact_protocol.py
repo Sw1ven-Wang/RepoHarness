@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from repo_code.context import groups
-from repo_code.live_compact import LiveCompactProfile, plan_cut
-from repo_code.providers import OpenAIProvider
+from RepoHarness.context import groups
+from RepoHarness.live_compact import LiveCompactProfile, plan_cut
+from RepoHarness.providers import OpenAIProvider
 from live_compact_helpers import records
 
 

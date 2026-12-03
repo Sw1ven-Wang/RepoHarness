@@ -12,15 +12,15 @@ import os
 from pathlib import Path
 import time
 
-from repo_code.context import ContextEngine, groups, estimate_tokens
-from repo_code.models import Assistant, Budget, Check, Contract, Requirement
-from repo_code.providers import OpenAIProvider, ScriptedProvider, model_configuration
-from repo_code.service import RepoHarness
-from repo_code.memory.models import MemoryProfile, ClaimRecord, EvidenceRef
-from repo_code.memory.working_state import semantic_message
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.acceptance import freeze_contract
-from repo_code.util import RepoError, canonical, digest, atomic_write,redact
+from RepoHarness.context import ContextEngine, groups, estimate_tokens
+from RepoHarness.models import Assistant, Budget, Check, Contract, Requirement
+from RepoHarness.providers import OpenAIProvider, ScriptedProvider, model_configuration
+from RepoHarness.service import RepoHarness
+from RepoHarness.memory.models import MemoryProfile, ClaimRecord, EvidenceRef
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.util import RepoError, canonical, digest, atomic_write,redact
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -191,7 +191,7 @@ async def protocol(output,p,runtime_profile=False,readonly=False):
     audited=AuditProvider(native,output,limit=5)
     tools=[{'name':'lookup','description':'Read a supplied public number','parameters':{'type':'object','properties':{},'required':[]}}]
     if runtime_profile:
-        from repo_code.tool_models import definitions
+        from RepoHarness.tool_models import definitions
         tools=definitions()
         if readonly:tools=[tool for tool in tools if tool['name']!='memory.propose']
     messages=[{'role':'user','content':'Call lookup first, then add 7 to the returned number. Do not guess the lookup result.'}]

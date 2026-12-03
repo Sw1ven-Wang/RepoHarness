@@ -2,11 +2,11 @@
 import contextlib
 import pytest
 from pydantic import ValidationError
-from repo_code.models import ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.memory.models import MemoryProfile
-from repo_code.util import RepoError
+from RepoHarness.models import ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.util import RepoError
 
 
 @pytest.mark.parametrize('bad',[
@@ -19,7 +19,7 @@ from repo_code.util import RepoError
 ])
 def test_invalid_patch_rejected_before_registration(tmp_path,bad):
     src=tmp_path/'source';src.mkdir();(src/'worker.py').write_text('old')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     try:
         run=app.new_task('test',src,authorize_write=True)
         with pytest.raises(ValidationError):app.broker.register_call(run['id'],'turn',ToolCall(id='bad',name='patch',arguments={'operations':[{'kind':'create','path':'safe.py','content':'never written'},bad]}))
@@ -34,7 +34,7 @@ def test_invalid_patch_rejected_before_registration(tmp_path,bad):
 @pytest.mark.parametrize('v2',[False,True])
 async def test_patch_observed_version_and_stale_protection(tmp_path,v2):
     src=tmp_path/'source';src.mkdir();(src/'worker.py').write_text('old')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only') if v2 else None)
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only') if v2 else None)
     try:
         run=app.new_task('test',src,authorize_write=True)
         call=lambda ident,name,args:app.broker.register_call(run['id'],'turn',ToolCall(id=ident,name=name,arguments=args))

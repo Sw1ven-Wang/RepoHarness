@@ -2,12 +2,12 @@
 import json
 from types import SimpleNamespace
 import pytest
-from repo_code.context import groups
-from repo_code.models import ToolCall
-from repo_code.util import RepoError,digest
-from repo_code.providers import ScriptedProvider,model_configuration
-from repo_code.memory.models import MemoryProfile
-from repo_code.service import RepoCode
+from RepoHarness.context import groups
+from RepoHarness.models import ToolCall
+from RepoHarness.util import RepoError,digest
+from RepoHarness.providers import ScriptedProvider,model_configuration
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.service import RepoHarness
 from test_memory_v2_contracts import extraction
 
 
@@ -15,13 +15,13 @@ class NativeScripted(ScriptedProvider):
     model='native-packing-fixture'
     max_tokens=4096
     def build_request(self,system,messages,tools,**options):
-        from repo_code.chatgpt_provider import ChatGPTPlanProvider
+        from RepoHarness.chatgpt_provider import ChatGPTPlanProvider
         return ChatGPTPlanProvider(self.model,auth=SimpleNamespace(),max_output_tokens=4096).build_request(system,messages,tools,**options)
 
 
 def app_fixture(tmp_path,profile=None,provider=None):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'state',provider or ScriptedProvider(handler=extraction),'local',
+    app=RepoHarness(tmp_path/'state',provider or ScriptedProvider(handler=extraction),'local',
                  memory_profile=profile or MemoryProfile(mode='lexical_only',learning_enabled=False,max_tokens=16000,reserve_tokens=4096,safety_tokens=500))
     run=app.new_task('Implement the current public API',source,authorize_write=True)
     return app,run
@@ -164,7 +164,7 @@ async def test_natural_fixture_pressure_compacts_once_then_refills_native_patch(
             row=c.execute("SELECT id,data FROM messages WHERE run_id=? AND data LIKE '%tool_calls%' ORDER BY id DESC LIMIT 1",(run['id'],)).fetchone()
             message=json.loads(row['data'])
             message['native_blocks']=[{'type':'function_call','id':'fc_patch','call_id':'patch','name':'patch',
-                                       'namespace':'repo_code','arguments':json.dumps(args)}]
+                                       'namespace':'RepoHarness','arguments':json.dumps(args)}]
             c.execute('UPDATE messages SET data=? WHERE id=?',(json.dumps(message),row['id']))
         before=app.store.messages(run['id'])
         _,messages,manifest=await app.memory.prepare_context(run['id'],[],policy={'max_tokens':8000})

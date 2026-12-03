@@ -1,8 +1,8 @@
 """A one-shot offer remains usable after evidence reads, without re-offering."""
 import json
 import pytest
-from repo_code.capability_binding import bind
-from repo_code.util import RepoError
+from RepoHarness.capability_binding import bind
+from RepoHarness.util import RepoError
 from test_portable_capability import prepared,args
 from test_review_workflow import tool
 

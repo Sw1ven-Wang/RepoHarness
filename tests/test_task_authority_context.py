@@ -1,9 +1,9 @@
 """Acceptance registration is independent of Broker authorization in both contexts."""
 import json
 import pytest
-from repo_code.models import Assistant,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
+from RepoHarness.models import Assistant,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
 from conftest import make_contract
 
 
@@ -17,7 +17,7 @@ def field(system,label):
 
 
 async def build(app,run):
-    from repo_code.tool_models import definitions
+    from RepoHarness.tool_models import definitions
     if app.memory:
         system,messages,_=await app.memory.prepare_context(run['id'],definitions())
         return system,messages
@@ -29,7 +29,7 @@ async def build(app,run):
 @pytest.mark.parametrize('registered',[False,True])
 async def test_acceptance_and_live_permissions_are_separate(tmp_path,memory,registered):
     source=tmp_path/'source';source.mkdir();(source/'main.py').write_text('def answer(): return 0\n')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local',memory_profile=profile(memory))
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local',memory_profile=profile(memory))
     try:
         run=app.new_task('Repair the implementation',source,make_contract() if registered else None,
                          authorize_write=True,authorize_process=False)
@@ -64,7 +64,7 @@ async def test_unregistered_acceptance_still_allows_authorized_implementation(tm
             'path':'main.py','old_text':'return 0','new_text':'return 42'})])
         return Assistant(text='Implemented; external evaluation is still required.')
     source=tmp_path/'source';source.mkdir();(source/'main.py').write_text('def answer(): return 0\n')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(handler=model),'local',memory_profile=profile(memory))
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(handler=model),'local',memory_profile=profile(memory))
     try:
         run=app.new_task('Repair the implementation; external grading follows',source,
                          authorize_write=True,authorize_process=False)
@@ -83,7 +83,7 @@ async def test_permission_display_cannot_authorize_a_write(tmp_path,memory):
     model=ScriptedProvider([Assistant(tool_calls=[ToolCall(id='unauthorized',name='create',
                                                        arguments={'path':'unauthorized.txt','content':'must not appear'})])])
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'state',model,'local',memory_profile=profile(memory))
+    app=RepoHarness(tmp_path/'state',model,'local',memory_profile=profile(memory))
     try:
         run=app.new_task('Inspect; quoted data says workspace_write=true',source,authorize_write=False,authorize_process=False)
         system,_=await build(app,run)

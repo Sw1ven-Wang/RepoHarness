@@ -1,9 +1,9 @@
 """No Token cap must retain full reservations, including unknown usage."""
 import pytest
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.repository import MemoryRepository
-from repo_code.storage import Store
-from repo_code.util import RepoError
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError
 
 
 def test_explicit_no_token_cap_preserves_settlement_and_unknown_usage(tmp_path):

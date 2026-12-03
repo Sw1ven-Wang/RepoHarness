@@ -3,11 +3,11 @@ import copy
 
 import pytest
 
-from repo_code.context import estimate_tokens, groups
-from repo_code.live_compact import LiveCompactProfile, plan_cut
-from repo_code.live_compact_state import LiveProjection
-from repo_code.memory.budget import ContextBudgetCoordinator
-from repo_code.util import digest
+from RepoHarness.context import estimate_tokens, groups
+from RepoHarness.live_compact import LiveCompactProfile, plan_cut
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.memory.budget import ContextBudgetCoordinator
+from RepoHarness.util import digest
 from live_compact_helpers import records, history, source_hashes
 from test_additive_context import engine
 
@@ -76,7 +76,7 @@ async def test_cut_commits_with_uncompressible_prefix_then_legacy_recovers(tmp_p
     groups(p.build_request(system,view,[])[0]['messages'])
     # Reload persistent state: the committed checkpoint and exact source remain
     # verifiable, and a repeated build neither recommits nor grows the chain.
-    from repo_code.storage import Store
+    from RepoHarness.storage import Store
     restarted=LiveProjection(Store(app.store.root),app.runtime)
     restarted.assert_current(rid,projection['request_projection'])
     e.build(rid,[],{'max_tokens':20000,'reserve_tokens':1024})

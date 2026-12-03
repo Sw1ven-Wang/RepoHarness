@@ -1,6 +1,6 @@
 import pytest
-from repo_code.capabilities import CapabilityRouter,CapabilityContract
-from repo_code.util import RepoError
+from RepoHarness.capabilities import CapabilityRouter,CapabilityContract
+from RepoHarness.util import RepoError
 from test_elp_experience import initial,learn,approved_fixture
 
 @pytest.mark.asyncio
@@ -43,7 +43,7 @@ async def test_long_issue_matches_summary_before_building_scoped_guidance(tmp_pa
   source,_,decision=await learn(app,owner,run,change=procedure)
   current,facts=approved_fixture(app,owner,source,decision)
   router=CapabilityRouter(owner)
-  from repo_code.memory.retrieval import DynamicRetriever,EXPERIENCE_QUERY_CHAR_LIMIT
+  from RepoHarness.memory.retrieval import DynamicRetriever,EXPERIENCE_QUERY_CHAR_LIMIT
   original=DynamicRetriever.rank_experiences
   def rank(self,records,query,**options):
    assert len(query)<=EXPERIENCE_QUERY_CHAR_LIMIT
@@ -72,8 +72,8 @@ async def test_long_issue_matches_summary_before_building_scoped_guidance(tmp_pa
 
 @pytest.mark.asyncio
 async def test_long_hit_pages_only_while_pinned_and_applicable(tmp_path):
- from repo_code.context import estimate_tokens
- from repo_code.capabilities import _guidance_view
+ from RepoHarness.context import estimate_tokens
+ from RepoHarness.capabilities import _guidance_view
  import json
  app,run,owner=await initial(tmp_path)
  try:
@@ -120,7 +120,7 @@ async def test_bound_operation_sequence_is_observed_but_not_verified(tmp_path):
 @pytest.mark.asyncio
 async def test_final_grader_proof_can_verify_only_declared_checks(tmp_path):
  from test_review_workflow import tool
- from repo_code.util import digest
+ from RepoHarness.util import digest
  app,run,owner=await initial(tmp_path)
  try:
   source,_,d=await learn(app,owner,run,change=lambda v:v['procedure'].update(steps=['Read source']))
@@ -142,8 +142,8 @@ async def test_final_grader_proof_can_verify_only_declared_checks(tmp_path):
 @pytest.mark.asyncio
 async def test_agent_loop_offers_once_and_automatically_records_application(tmp_path):
  from test_review_workflow import tool
- from repo_code.providers import ScriptedProvider
- from repo_code.models import Assistant,ToolCall
+ from RepoHarness.providers import ScriptedProvider
+ from RepoHarness.models import Assistant,ToolCall
  app,run,owner=await initial(tmp_path)
  seen=[]
  try:
@@ -157,8 +157,8 @@ async def test_agent_loop_offers_once_and_automatically_records_application(tmp_
    seen.append(system)
    return Assistant(text='Read source' if i==0 else 'Candidate ready',tool_calls=[ToolCall(id='actual-read',name='read',arguments={'path':'a.py'})] if i==0 else [],usage={'input_tokens':20,'output_tokens':5})
   p=ScriptedProvider(handler=reply);app.provider=app.agent.provider=app.broker.provider=p
-  from repo_code.providers import model_configuration
-  from repo_code.util import digest
+  from RepoHarness.providers import model_configuration
+  from RepoHarness.util import digest
   with app.store.tx() as c:
    configured=app.runtime.run(current['id'],c);configured['data']['model_config']=model_configuration(p)
    configured['data']['manifest']['model_config_digest']=digest(model_configuration(p))

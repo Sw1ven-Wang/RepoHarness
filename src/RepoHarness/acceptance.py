@@ -8,7 +8,7 @@ from .models import Contract, Evidence, Authority, Subject, PreparedDecision, Ve
 from .util import RepoError, digest, canonical, uid, atomic_write
 from .workspace import Workspace, relative_path
 
-GRADER_VERSION=digest({"grader":"repo-code-external","version":2})
+GRADER_VERSION=digest({"grader":"RepoHarness-external","version":2})
 
 
 def validate_contract(contract: Contract, require_frozen=False):

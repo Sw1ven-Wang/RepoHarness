@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from repo_code.commands import command_evidence
-from repo_code.context import groups
-from repo_code.models import Assistant, Budget, ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.task_progress import TaskProgress
-from repo_code.workspace import Workspace
+from RepoHarness.commands import command_evidence
+from RepoHarness.context import groups
+from RepoHarness.models import Assistant, Budget, ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.task_progress import TaskProgress
+from RepoHarness.workspace import Workspace
 from test_memory_working_evidence import app_fixture, cover, tool as memory_tool
 from test_review_workflow import setup, tool
 
@@ -65,7 +65,7 @@ async def test_projection_reuses_scan_and_preserves_raw_goal(tmp_path,monkeypatc
 async def test_prepare_stops_before_dispatch_with_budget_reason(tmp_path,monkeypatch):
     app,run = setup(tmp_path,True)
     try:
-        import repo_code.runtime as runtime_module
+        import RepoHarness.runtime as runtime_module
         run_id = run["id"]
         started = app.runtime.run(run_id)["data"]["clock_active_since"]
         limit = run["data"]["manifest"]["budget"]["wall_seconds"]

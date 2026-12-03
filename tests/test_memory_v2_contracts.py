@@ -6,15 +6,15 @@ from pathlib import Path
 
 import pytest
 
-from repo_code.models import Assistant, ToolCall
-from repo_code.providers import ScriptedProvider, OpenAIProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError, digest
-from repo_code.memory.models import MemoryProfile, ClaimRecord, EvidenceRef, CompactionProposal
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.working_state import semantic_message
-from repo_code.memory.retrieval import build_bundle, applicability
-from repo_code.maintenance import Maintenance, restore_backup
+from RepoHarness.models import Assistant, ToolCall
+from RepoHarness.providers import ScriptedProvider, OpenAIProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError, digest
+from RepoHarness.memory.models import MemoryProfile, ClaimRecord, EvidenceRef, CompactionProposal
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.memory.retrieval import build_bundle, applicability
+from RepoHarness.maintenance import Maintenance, restore_backup
 
 
 def extraction(system, messages, tools, count):
@@ -31,7 +31,7 @@ def extraction(system, messages, tools, count):
 @pytest.fixture
 def memory_app(tmp_path):
     source=tmp_path/'source';source.mkdir();(source/'a.py').write_text('value=1\n')
-    app=RepoCode(tmp_path/'host',ScriptedProvider(handler=extraction),'local',memory_profile=MemoryProfile(mode='lexical_only'))
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(handler=extraction),'local',memory_profile=MemoryProfile(mode='lexical_only'))
     run=app.new_task('Preserve original interface and explain open questions',source)
     yield app,run,source
     app.close()
@@ -146,7 +146,7 @@ async def test_CMP_09_huge_tool_output_is_archived_as_complete_group(memory_app)
 
 def test_CMP_10_old_check_is_historical_after_file_changes(memory_app):
     app,run,_=memory_app
-    from repo_code.models import OperationRequest
+    from RepoHarness.models import OperationRequest
     req=OperationRequest(run_id=run['id'],turn_id='t',tool_call_uid='x',tool_name='process.run',tool_spec_digest='x',arguments={})
     baseline=app.runtime.workspace(run).snapshot()
     with app.store.tx() as c:
@@ -168,8 +168,8 @@ class RecordingEncoder:
 @pytest.mark.asyncio
 async def test_RET_01_dense_and_rerank_are_executed_in_strict_path(tmp_path):
     source=tmp_path/'source';source.mkdir();encoder=RecordingEncoder()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(),memory_encoder=encoder)
-    k=app.runtime.knowledge;p=k.draft('memory','Connection reset','连接被对端重置',__import__('repo_code.knowledge',fromlist=['project_scope']).project_scope(source),['manual']);k.activate(p['id'],'operator')
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(),memory_encoder=encoder)
+    k=app.runtime.knowledge;p=k.draft('memory','Connection reset','连接被对端重置',__import__('RepoHarness.knowledge',fromlist=['project_scope']).project_scope(source),['manual']);k.activate(p['id'],'operator')
     run=app.new_task('连接中断',source)
     hits,trace=await app.memory.search(run['id'],'连接中断')
     assert encoder.inputs.count('连接中断')>=1 and hits
@@ -283,7 +283,7 @@ def test_CON_06_behavior_disguised_as_fact_cannot_activate(memory_app):
 
 def test_CON_07_hidden_ancestor_blocks_learning(memory_app):
     app,run,_=memory_app
-    from repo_code.governance import Lineage
+    from RepoHarness.governance import Lineage
     Lineage(app.store).expose(run['id'],'hidden','family')
     with pytest.raises(RepoError,match='HIDDEN_MEMORY_LEARNING_DENIED'):proposal(app,run)
 
@@ -315,7 +315,7 @@ def test_GOV_03_restore_requires_current_revocation_ledger(memory_app,tmp_path):
     app,run,_=memory_app;app.runtime.end(run['id'],'PARTIAL','backup')
     backup=tmp_path/'backup';Maintenance(app.store).backup(backup)
     restored=tmp_path/'restored';restore_backup(backup,restored)
-    from repo_code.storage import Store
+    from RepoHarness.storage import Store
     repo=MemoryRepository(Store(restored))
     with pytest.raises(RepoError,match='REVOCATION_SYNC_REQUIRED'):repo.check([])
 
@@ -429,11 +429,11 @@ def test_summary_cas_rejects_second_commit_of_same_old_head(memory_app):
 @pytest.mark.asyncio
 @pytest.mark.parametrize('verified',[False,True])
 async def test_latest_closed_group_can_only_be_rebased_with_matching_profile(tmp_path,verified):
-    from repo_code.providers import model_configuration
+    from RepoHarness.providers import model_configuration
     source=tmp_path/'source';source.mkdir();p=ScriptedProvider(handler=extraction)
     profile=MemoryProfile(mode='lexical_only',max_tokens=8000,reserve_tokens=2000,safety_tokens=500,
         protocol_rebase_verified=verified,protocol_rebase_profile_digests=[digest(model_configuration(p))],protocol_rebase_tool_digests=[digest([])])
-    app=RepoCode(tmp_path/'host',p,'local',memory_profile=profile)
+    app=RepoHarness(tmp_path/'host',p,'local',memory_profile=profile)
     run=app.new_task('Preserve the original decision',source)
     record(app,run,'assistant','',tool_calls=[{'id':'large','name':'create','arguments':{'path':'module.py','content':'x'*24000}}])
     record(app,run,'tool','{"created":true}',tool_call_id='large')
@@ -464,8 +464,8 @@ def test_restored_v2_state_also_fences_legacy_snapshot_reads(memory_app,tmp_path
     app.runtime.end(run['id'],'PARTIAL','backup')
     backup=tmp_path/'backup';Maintenance(app.store).backup(backup)
     restored=tmp_path/'restored';restore_backup(backup,restored)
-    from repo_code.storage import Store
-    from repo_code.knowledge import Knowledge
+    from RepoHarness.storage import Store
+    from RepoHarness.knowledge import Knowledge
     with pytest.raises(RepoError,match='REVOCATION_SYNC_REQUIRED'):Knowledge(Store(restored)).validate(*old_pin)
 
 
@@ -499,7 +499,7 @@ def test_incomplete_vector_dimensions_cannot_publish_ready_index(memory_app):
 def test_sdk_cannot_retry_outside_host_budget(monkeypatch,adapter,module,constructor,key_env):
     import sys
     from types import SimpleNamespace
-    import repo_code.providers as providers
+    import RepoHarness.providers as providers
     captured={}
     def make(**kwargs):captured.update(kwargs);return SimpleNamespace()
     monkeypatch.setitem(sys.modules,module,SimpleNamespace(**{constructor:make}));monkeypatch.setenv(key_env,'local-fixture')
@@ -509,7 +509,7 @@ def test_sdk_cannot_retry_outside_host_budget(monkeypatch,adapter,module,constru
 
 def test_empty_strict_snapshot_still_requires_available_models(tmp_path):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile())
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile())
     with pytest.raises(RepoError,match='ENCODER_PIN_REQUIRED'):app.new_task('No silent lexical fallback',source)
     assert not app.memory.repo.values('snapshot_heads')
 
@@ -519,7 +519,7 @@ async def test_final_report_excludes_deferred_curation_cost(tmp_path):
     source=tmp_path/'source';source.mkdir()
     p=ScriptedProvider([Assistant(text='Finished exploration',usage={'input_tokens':10,'output_tokens':2}),
                         Assistant(text='{"status":"COMPLETE","claims":[]}',usage={'input_tokens':20,'output_tokens':3})])
-    app=RepoCode(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only'))
+    app=RepoHarness(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only'))
     run=app.new_task('Explore the empty fixture',source)
     # A raw failure before handoff does not trigger a Curator request.
     with app.store.tx() as c:
@@ -566,7 +566,7 @@ def test_old_or_contradicted_observation_cannot_be_a_current_fact(memory_app,val
 @pytest.mark.asyncio
 async def test_explicit_language_correction_supersedes_without_resurrecting_old_preference(tmp_path):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',auto_activate_preferences=True))
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',auto_activate_preferences=True))
     run=app.new_task('Preference: language=English',source)
     first=app.memory.history.records(run['id'])[0]
     def entry(row):return {'kind':'USER_PREFERENCE','subject':'language','text':row['message']['content'],'quote':row['message']['content'],'source_ids':[row['ref']['source_id']]}
@@ -582,8 +582,8 @@ async def test_explicit_language_correction_supersedes_without_resurrecting_old_
 
 def test_cli_temperature_matches_the_verified_protocol_profile():
     from types import SimpleNamespace
-    from repo_code.providers import model_configuration
-    from repo_code.cli import parser
+    from RepoHarness.providers import model_configuration
+    from RepoHarness.cli import parser
     args=parser().parse_args(['--temperature','0','list'])
     left=OpenAIProvider('fixture',client=SimpleNamespace(),temperature=0)
     right=OpenAIProvider('fixture',client=SimpleNamespace(),temperature=args.temperature)
@@ -676,7 +676,7 @@ async def test_pinned_file_and_verification_selectors_expand_and_revoke(memory_a
 
 def test_encoder_pipe_failure_is_explicit_and_never_a_lexical_fallback(monkeypatch):
     from types import SimpleNamespace
-    from repo_code.memory.encoders import LocalEncoder
+    from RepoHarness.memory.encoders import LocalEncoder
     encoder=LocalEncoder({})
     def fail(_):raise BrokenPipeError()
     encoder.process=SimpleNamespace(stdin=SimpleNamespace(write=fail,close=lambda:None),wait=lambda timeout:0)
@@ -687,14 +687,14 @@ def test_encoder_pipe_failure_is_explicit_and_never_a_lexical_fallback(monkeypat
 
 def test_memory_schema_fences_old_writers_and_preserves_legacy_manifest(tmp_path):
     source=tmp_path/'source';source.mkdir()
-    legacy=RepoCode(tmp_path/'host',ScriptedProvider(),'local')
+    legacy=RepoHarness(tmp_path/'host',ScriptedProvider(),'local')
     run=legacy.new_task('Legacy task',source);manifest=run['data']['manifest']
     with pytest.raises(RepoError,match='MEMORY_UPGRADE_REQUIRES_STOPPED_LEGACY_RUNS'):
-        RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
+        RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
     legacy.runtime.end(run['id'],'PARTIAL','Stopped before offline upgrade')
-    upgraded=RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
+    upgraded=RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
     assert upgraded.runtime.run(run['id'])['data']['manifest']==manifest
-    from repo_code.storage import Store
+    from RepoHarness.storage import Store
     reopened=Store(tmp_path/'host')
     with reopened.tx() as c:assert c.execute('PRAGMA user_version').fetchone()[0]==17
     assert reopened.messages(run['id'])
@@ -711,8 +711,8 @@ async def test_missing_summary_head_stops_instead_of_silently_dropping_prefix(me
 
 @pytest.mark.asyncio
 async def test_standard_trials_keep_v2_but_disable_cross_task_learning(memory_app,monkeypatch):
-    from repo_code.demo import task_fixture
-    from repo_code.evaluation import TrialRunner
+    from RepoHarness.demo import task_fixture
+    from RepoHarness.evaluation import TrialRunner
     app,_,_=memory_app
     closed=[]
     class SharedEncoder:
@@ -729,7 +729,7 @@ async def test_standard_trials_keep_v2_but_disable_cross_task_learning(memory_ap
         trial.runtime.end(run_id,'PARTIAL','Trial plumbing fixture')
         await trial.memory.on_terminal(run_id)
         return trial.agent.report(run_id)
-    monkeypatch.setattr(RepoCode,'execute',execute)
+    monkeypatch.setattr(RepoHarness,'execute',execute)
     before=app.memory.repo.values('memory_versions')
     result=await TrialRunner(app,lambda task:ScriptedProvider()).run(task_fixture('memory-profile-trial'),app.releases.active()['digest'],'profile-trial')
     assert result['state']=='PARTIAL' and result['manifest']['memory_schema_version']==2

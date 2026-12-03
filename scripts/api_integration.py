@@ -20,11 +20,11 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from repo_code.models import Budget
-from repo_code.providers import OpenAIProvider
-from repo_code.service import RepoHarness
-from repo_code.tool_models import definitions
-from repo_code.util import RepoError, atomic_write
+from RepoHarness.models import Budget
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.tool_models import definitions
+from RepoHarness.util import RepoError, atomic_write
 
 
 def require(condition, code):
@@ -102,7 +102,7 @@ async def tool_round_trip(provider):
 
 async def l0_file_diagnostic(provider):
     # Generated code is parsed only, never imported or executed on the Host.
-    with tempfile.TemporaryDirectory(prefix='repo-code-api-') as temp:
+    with tempfile.TemporaryDirectory(prefix='RepoHarness-api-') as temp:
         root=Path(temp);source=root/'source';source.mkdir()
         original='def answer():\n    return 0\n'
         (source/'main.py').write_text(original,encoding='utf-8')

@@ -9,14 +9,14 @@ from pathlib import Path
 import shutil
 import time
 from evaluate_memory_v2 import AuditProvider, provider, write
-from repo_code.acceptance import freeze_contract
-from repo_code.context import ContextEngine
-from repo_code.models import Budget, Check, Contract, Requirement
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.memory.working_state import semantic_message
-from repo_code.service import RepoHarness
-from repo_code.util import digest, atomic_write,RepoError
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.context import ContextEngine
+from RepoHarness.models import Budget, Check, Contract, Requirement
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import digest, atomic_write,RepoError
 
 ROOT=Path(__file__).resolve().parents[1]
 

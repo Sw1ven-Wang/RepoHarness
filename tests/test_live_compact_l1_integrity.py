@@ -1,11 +1,11 @@
 import pytest
 
-from repo_code.context import groups
-from repo_code.live_compact_state import LiveProjection
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.working_state import History
-from repo_code.util import digest
+from RepoHarness.context import groups
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.working_state import History
+from RepoHarness.util import digest
 from live_compact_helpers import history,low_profile,source_hashes
 
 
@@ -27,8 +27,8 @@ async def test_memory_history_and_reducer_still_consume_original_source(tmp_path
 
 
 async def test_l1_episode_bytes_and_history_refs_do_not_change_after_projection(tmp_path):
-    from repo_code.episodes import EpisodeBuilder
-    from repo_code.models import ToolCall
+    from RepoHarness.episodes import EpisodeBuilder
+    from RepoHarness.models import ToolCall
     app,run=await history(tmp_path,profile=low_profile())
     call=ToolCall(id='failed-read',name='read',arguments={'path':'missing.py'})
     app.store.append_message(run['id'],{'role':'assistant','content':'','tool_calls':[call.model_dump()]})

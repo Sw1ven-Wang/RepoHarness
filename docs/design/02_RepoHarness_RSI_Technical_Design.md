@@ -1,7 +1,7 @@
 # RepoHarness v1.5｜技术架构、接口契约与受约束 RSI 实现设计
 
 > **状态**：`DESIGN_REVIEW_V1.5` · 2026-10-30 · 全部为**待实施规范/示例**，不表示已有源码或实验成果。  
-> **配套文件**：[01｜业务与总体架构设计](01_repo-code_Architecture_and_Business.md)  
+> **配套文件**：[01｜业务与总体架构设计](01_RepoHarness_Architecture_and_Business.md)
 > **关键词**：Coding Agent Runtime、Evidence-Grounded Targeted Evolution、Meta-Evolution、Complexity-Constrained Evolution、Trusted Evaluation & Promotion。  
 > **不变业务边界**：独立 Coding Agent；项目理解是辅助开发能力，不做教学、岗位分析或与 CareerForge 绑定。
 

@@ -10,12 +10,12 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 
-from repo_code.chatgpt_auth import ChatGPTAuth, ISSUER, PLAN_SCOPE, RESOURCE
-from repo_code.chatgpt_provider import ChatGPTPlanProvider, NAMESPACE
-from repo_code.cli import parser, provider
-from repo_code.providers import model_configuration
-from repo_code.tool_models import definitions
-from repo_code.util import RepoError
+from RepoHarness.chatgpt_auth import ChatGPTAuth, ISSUER, PLAN_SCOPE, RESOURCE
+from RepoHarness.chatgpt_provider import ChatGPTPlanProvider, NAMESPACE
+from RepoHarness.cli import parser, provider
+from RepoHarness.providers import model_configuration
+from RepoHarness.tool_models import definitions
+from RepoHarness.util import RepoError
 
 TOOLS = [{'name': 'process.run', 'description': 'execute', 'parameters': {'type': 'object'}}]
 
@@ -93,7 +93,7 @@ def test_request_is_exact_secret_free_context_serialization(tmp_path):
     assert request['text'] == {'format': {'type': 'json_object'}}
     assert not {'temperature', 'max_output_tokens', 'max_tool_calls', 'authorization', 'api_key'} & request.keys()
     assert str(p.auth.root) not in json.dumps(request)
-    from repo_code.memory.budget import ContextBudgetCoordinator
+    from RepoHarness.memory.budget import ContextBudgetCoordinator
     budget = ContextBudgetCoordinator(p, 64000, 4096, 500, request_options={'json_mode': True})
     assert budget.serialized('system', [], TOOLS) == p.build_request('system', [], TOOLS, json_mode=True)[0]
     assert budget.assert_fits('system', [], TOOLS).within_limit()
@@ -238,7 +238,7 @@ def test_cli_selects_independent_providers_and_rejects_ignored_parameters(tmp_pa
         with pytest.raises(RepoError, match='Unsupported'):
             provider(args)
     captured = []
-    monkeypatch.setattr('repo_code.cli.OpenAIProvider', lambda **kw: captured.append(kw))
+    monkeypatch.setattr('RepoHarness.cli.OpenAIProvider', lambda **kw: captured.append(kw))
     provider(parser().parse_args(['--provider', 'deepseek', '--model', 'deepseek-flash', 'list']))
     assert captured[-1]['api_key_env'] == 'DEEPSEEK_API_KEY_REPO'
     assert captured[-1]['base_url'] == 'https://api.deepseek.com'
@@ -312,37 +312,37 @@ def test_refresh_failure_is_safe_and_preserves_original_record(tmp_path):
 
 
 def test_refresh_never_races_another_writer(tmp_path):
-    from repo_code.util import execution_lock
+    from RepoHarness.util import execution_lock
     auth = ChatGPTAuth(tmp_path/'auth');auth._write(session())
     with execution_lock(auth.root/'session.lock'):
         with pytest.raises(RepoError):auth.access_token()
 
 
 def test_native_composition_rejects_auth_backup_overlap_before_creating_state(tmp_path):
-    from repo_code.service import RepoCode
+    from RepoHarness.service import RepoHarness
     state = tmp_path/'state'
     with pytest.raises(RepoError) as caught:
-        RepoCode(state, ChatGPTPlanProvider('test', state/'auth'), sandbox='local')
+        RepoHarness(state, ChatGPTPlanProvider('test', state/'auth'), sandbox='local')
     assert caught.value.code == 'CHATGPT_AUTH_STATE_OVERLAP' and not state.exists()
 
 
 def test_proxy_selection_respects_explicit_environment_and_direct(monkeypatch):
-    from repo_code.chatgpt_auth import chatgpt_proxy
-    monkeypatch.setenv('REPO_CODE_CHATGPT_PROXY', 'http://127.0.0.1:10808')
+    from RepoHarness.chatgpt_auth import chatgpt_proxy
+    monkeypatch.setenv('REPOHARNESS_CHATGPT_PROXY', 'http://127.0.0.1:10808')
     assert chatgpt_proxy() == 'http://127.0.0.1:10808'
-    monkeypatch.setenv('REPO_CODE_CHATGPT_PROXY', 'direct')
+    monkeypatch.setenv('REPOHARNESS_CHATGPT_PROXY', 'direct')
     assert chatgpt_proxy() is None
-    monkeypatch.setenv('REPO_CODE_CHATGPT_PROXY', 'file:///private/secret')
+    monkeypatch.setenv('REPOHARNESS_CHATGPT_PROXY', 'file:///private/secret')
     with pytest.raises(RepoError) as caught:chatgpt_proxy()
     assert caught.value.code == 'CHATGPT_INVALID_PROXY' and 'private' not in str(caught.value)
-    monkeypatch.delenv('REPO_CODE_CHATGPT_PROXY')
+    monkeypatch.delenv('REPOHARNESS_CHATGPT_PROXY')
     monkeypatch.setenv('HTTPS_PROXY', 'http://127.0.0.1:3128')
     assert chatgpt_proxy() is None  # Let httpx honor its standard env/NO_PROXY rules.
 
 
 def test_auth_http_error_identifies_stage_without_logging_body_or_tokens():
     import httpx
-    from repo_code.chatgpt_auth import _json_request, TOKEN_ENDPOINT
+    from RepoHarness.chatgpt_auth import _json_request, TOKEN_ENDPOINT
     with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(403, text='secret-echo'))) as client:
         with pytest.raises(RepoError) as caught:_json_request(client, 'POST', TOKEN_ENDPOINT, data={'code': 'secret-code'})
     assert 'token_exchange' in str(caught.value)
@@ -414,7 +414,7 @@ def test_real_pkce_loopback_and_signed_oidc(tmp_path, monkeypatch, oidc, fault):
                                          'id_token': token, 'token_type': 'Bearer', 'expires_in': 3600,
                                          'scope': 'openid' if fault == 'no_plan' else PLAN_SCOPE})
 
-    monkeypatch.setattr('repo_code.chatgpt_auth.webbrowser.open', open_url)
+    monkeypatch.setattr('RepoHarness.chatgpt_auth.webbrowser.open', open_url)
     try:
         with httpx.Client(transport=httpx.MockTransport(respond)) as client:
             if fault in {None, 'no_plan'}:
@@ -457,8 +457,8 @@ def test_auth_cannot_enter_workspace_or_run_backup(tmp_path, overlap):
 @pytest.mark.parametrize('memory', [False, True])
 async def test_native_agent_owns_edit_verification_and_memory(app, source, contract, tmp_path, memory):
     from conftest import new_run
-    from repo_code.agent import CodingAgent
-    from repo_code.memory.service import MemoryService
+    from RepoHarness.agent import CodingAgent
+    from RepoHarness.memory.service import MemoryService
     p, api = plan(Stream([done([call('read', '{"path":"main.py"}', 'read')])]),
                   Stream([done([call('edit', '{"path":"main.py","old_text":"return 0","new_text":"return 42"}', 'edit')])]),
                   Stream([done([{'type': 'message', 'id': 'msg_1', 'role': 'assistant', 'status': 'completed',
@@ -482,7 +482,7 @@ async def test_native_agent_owns_edit_verification_and_memory(app, source, contr
 
 @pytest.mark.asyncio
 async def test_platform_high_effort_tool_roundtrip():
-    from repo_code.chatgpt_provider import OpenAIResponsesProvider
+    from RepoHarness.chatgpt_provider import OpenAIResponsesProvider
 
     function = call()
     del function['namespace']
@@ -504,9 +504,9 @@ async def test_platform_high_effort_tool_roundtrip():
 
 
 def test_terra_context_budget_respects_endpoint_and_custom_policy(monkeypatch):
-    from repo_code.agent import CodingAgent
-    from repo_code.chatgpt_provider import OpenAIResponsesProvider
-    from repo_code.governance import DEFAULTS
+    from RepoHarness.agent import CodingAgent
+    from RepoHarness.chatgpt_provider import OpenAIResponsesProvider
+    from RepoHarness.governance import DEFAULTS
 
     monkeypatch.delenv('OPENAI_BASE_URL', raising=False)
     policy = DEFAULTS['context_policy']

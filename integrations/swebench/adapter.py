@@ -13,22 +13,22 @@ import tarfile
 import time
 from types import SimpleNamespace
 import docker
-from repo_code.acceptance import Grader
-from repo_code.agent import CodingAgent
-from repo_code.broker import Broker
-from repo_code.governance import Releases
-from repo_code.models import Budget
-from repo_code.providers import OpenAIProvider
-from repo_code.runtime import Runtime
-from repo_code.service import RepoCode
-from repo_code.storage import Store
-from repo_code.util import RepoError, atomic_write, digest
-from repo_code.workspace import Workspace, relative_path
-from harbor_repo_code.bridge import HarborSandbox, EXPORT
+from RepoHarness.acceptance import Grader
+from RepoHarness.agent import CodingAgent
+from RepoHarness.broker import Broker
+from RepoHarness.governance import Releases
+from RepoHarness.models import Budget
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.runtime import Runtime
+from RepoHarness.service import RepoHarness
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError, atomic_write, digest
+from RepoHarness.workspace import Workspace, relative_path
+from harbor_RepoHarness.bridge import HarborSandbox, EXPORT
 from export_policy import VerifierResetPolicy
 
-ROOT=Path(os.environ.get('REPO_CODE_EVAL_ROOT','/eval')); OUT=ROOT/'pilot2'
-DEFAULT_TASK_NETWORK='repo-code-eval-egress'
+ROOT=Path(os.environ.get('REPOHARNESS_EVAL_ROOT','/eval')); OUT=ROOT/'pilot2'
+DEFAULT_TASK_NETWORK='RepoHarness-eval-egress'
 PUBLIC_FIELDS={'instance_id','repo','base_commit','problem_statement'}
 EXCLUDED={'.git','.venv','venv','__pycache__','.pytest_cache','.mypy_cache','.ruff_cache','node_modules'}
 
@@ -58,8 +58,8 @@ class Environment:
             self.container.remove(force=True,v=True);raise
     @staticmethod
     def policy(mode=None,name=None):
-        mode=mode or os.environ.get('REPO_CODE_TASK_NETWORK','public')
-        name=name or os.environ.get('REPO_CODE_DOCKER_NETWORK',DEFAULT_TASK_NETWORK)
+        mode=mode or os.environ.get('REPOHARNESS_TASK_NETWORK','public')
+        name=name or os.environ.get('REPOHARNESS_DOCKER_NETWORK',DEFAULT_TASK_NETWORK)
         if mode not in {'public','offline'}:raise RepoError('INVALID_TASK_NETWORK_POLICY',mode)
         if name in {'host','none','bridge'} or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{1,63}',name):
             raise RepoError('INVALID_TASK_NETWORK_NAME',name)
@@ -72,13 +72,13 @@ class Environment:
         except docker.errors.NotFound:
             try:network=self.client.networks.create(name,driver='bridge',internal=False,
                 options={'com.docker.network.bridge.enable_icc':'false'},
-                labels={'repo-code.owner':'swebench-adapter','repo-code.policy':'public-egress'})
+                labels={'RepoHarness.owner':'swebench-adapter','RepoHarness.policy':'public-egress'})
             except docker.errors.APIError as exc:
                 if exc.status_code!=409:raise
                 network=self.client.networks.get(name)
         network.reload();config=network.attrs
         if (config['Driver']!='bridge' or config.get('Internal') or
-            config.get('Labels',{}).get('repo-code.owner')!='swebench-adapter' or
+            config.get('Labels',{}).get('RepoHarness.owner')!='swebench-adapter' or
             config.get('Options',{}).get('com.docker.network.bridge.enable_icc')!='false'):
             raise RepoError('UNEXPECTED_DOCKER_NETWORK_CONFIGURATION',name)
         return name
@@ -171,7 +171,7 @@ class TaskBroker(Broker):
         return super().register_call(run_id,turn_id,call)
 
 
-class App(RepoCode):
+class App(RepoHarness):
     def __init__(self,state,provider,env,images,build,memory_profile=None,memory_encoder=None,verifier_policy=None):
         self.provider=provider;self.store=Store(state)
         self.sandbox=TaskSandbox(self.store,env,images,build)
@@ -184,7 +184,7 @@ class App(RepoCode):
         self.agent=CodingAgent(self.store,self.runtime,self.broker,self.grader,self.releases,provider)
         self.memory=None
         if memory_profile is not None:
-            from repo_code.memory.service import MemoryService
+            from RepoHarness.memory.service import MemoryService
             self.memory=MemoryService(self.store,self.runtime,provider,memory_profile,memory_encoder)
             self.runtime.memory=self.broker.memory=self.agent.memory=self.memory
 
@@ -277,7 +277,7 @@ def patch_from_workspace(baseline,source,workspace,replay,verifier_policy=None,r
         if a==b and aexec==bexec:continue
         relative_path(name)
         parts=PurePosixPath(name).parts
-        if any(p in {'.git','.repo-code','.github'} for p in parts):raise RepoError('PATCH_CONTROL_PATH_DENIED',name)
+        if any(p in {'.git','.repo-code', '.RepoHarness','.github'} for p in parts):raise RepoError('PATCH_CONTROL_PATH_DENIED',name)
         if name not in before and subprocess.run(['git','check-ignore','--no-index','--',name],cwd=baseline,capture_output=True).returncode==0:
             continue
         # Public tests reset by the official verifier cannot override its tests.

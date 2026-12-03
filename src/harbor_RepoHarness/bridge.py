@@ -12,8 +12,8 @@ from pathlib import Path
 if not hasattr(tarfile, "data_filter"):
     from backports import tarfile
 
-from repo_code.util import RepoError,atomic_write,digest,uid
-from repo_code.workspace import Workspace,relative_path
+from RepoHarness.util import RepoError,atomic_write,digest,uid
+from RepoHarness.workspace import Workspace,relative_path
 
 
 def host_path(path):
@@ -54,7 +54,7 @@ with tarfile.open(p['archive']) as tar:
     plan=json.load(tar.extractfile('plan.json'))
     def path(name):
         parts=PurePosixPath(name).parts
-        if not parts or name.startswith('/') or '..' in parts or any(x in {'.git','.repo-code'} for x in parts):raise RuntimeError('SYNC_PATH_DENIED')
+        if not parts or name.startswith('/') or '..' in parts or any(x in {'.git','.repo-code', '.RepoHarness'} for x in parts):raise RuntimeError('SYNC_PATH_DENIED')
         f=root/name
         if any(q.is_symlink() for q in [f,*f.parents] if q==root or root in q.parents):raise RuntimeError('SYNC_LINK_DENIED')
         return f
@@ -127,7 +127,7 @@ class HarborSandbox:
         self.image=image_identity;self.kit=None;self.synced={};self.modes={}
         self.process_cwd=process_cwd or root
         self.identity={'mode':'harbor','task_image':image_identity,'root':root,
-            'repo_code_build':digest({p.name:digest(p.read_bytes()) for p in Path(__file__).parents[1].joinpath('repo_code').glob('*.py')}),
+            'RepoHarness_build':digest({p.name:digest(p.read_bytes()) for p in Path(__file__).parents[1].joinpath('RepoHarness').glob('*.py')}),
             'bridge_build':digest(Path(__file__).read_bytes()),'protocol':'mirror-broker-v1'}
         self.identity['process_cwd']=self.process_cwd
         self.identity['adapter_build']=digest({p.name:digest(p.read_bytes()) for p in Path(__file__).parent.glob('*.py')})
@@ -142,9 +142,9 @@ class HarborSandbox:
         return json.loads(result.stdout or '{}')
 
     async def export(self,destination):
-        name='/tmp/'+uid('repo-code-export-')+'.tar'
+        name='/tmp/'+uid('RepoHarness-export-')+'.tar'
         destination=host_path(destination);destination.mkdir(parents=True,exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix='repo-code-transfer-') as tmp:
+        with tempfile.TemporaryDirectory(prefix='RepoHarness-transfer-') as tmp:
             known=Path(tmp)/'known.json';known.write_text(json.dumps({p:v['blob'] for p,v in self.synced.items()}),encoding='utf-8')
             remote_known=name+'.json';await self.environment.upload_file(known,remote_known)
             meta=await self.remote(EXPORT,{'root':self.root,'archive':name,'known':remote_known})
@@ -182,7 +182,7 @@ class HarborSandbox:
             'write':{p:self.modes.get(p,0o644) for p in changed if p in files},'delete':[p for p in changed if p not in files]}
         operation=uid('sync-');self.store.put('harbor_sync',operation,{'state':'PREPARED','plan':plan})
         try:
-            with tempfile.TemporaryDirectory(prefix='repo-code-transfer-') as tmp:
+            with tempfile.TemporaryDirectory(prefix='RepoHarness-transfer-') as tmp:
                 archive=Path(tmp)/'sync.tar'
                 with tarfile.open(archive,'w') as tar:
                     data=json.dumps(plan).encode();entry=tarfile.TarInfo('plan.json');entry.size=len(data);tar.addfile(entry,io.BytesIO(data))

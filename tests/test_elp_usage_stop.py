@@ -2,7 +2,7 @@
 import importlib.util
 from pathlib import Path
 import pytest
-from repo_code.util import ProviderNotDispatched
+from RepoHarness.util import ProviderNotDispatched
 
 
 def wrapper():

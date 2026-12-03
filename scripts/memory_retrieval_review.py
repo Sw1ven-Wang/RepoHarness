@@ -8,9 +8,9 @@ import sqlite3
 import statistics
 import time
 from evaluate_memory_v2 import retrieval,QUERIES,write
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.context import estimate_tokens
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.context import estimate_tokens
 
 ROOT=Path(__file__).resolve().parents[1]
 

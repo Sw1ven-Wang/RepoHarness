@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from .util import RepoError, digest, canonical, atomic_write, Faults
 
 EXCLUDE = {".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "node_modules"}
-CONTROL = {".git", ".repo-code", ".mini_pi", ".repoforge"}
+CONTROL = {".git", ".repo-code", ".RepoHarness", ".mini_pi", ".repoforge"}
 
 @contextlib.contextmanager
 def file_lock(path: Path):

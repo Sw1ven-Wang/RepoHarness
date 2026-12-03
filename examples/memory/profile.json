@@ -2,7 +2,7 @@
   "schema_version": 2,
   "mode": "hybrid_semantic_strict",
   "encoder": {
-    "image": "repo-code-memory-worker@sha256:576da2afdcd8b770a0c87f24261b3dac603aa8d5d43cecf9c6620110420f467a",
+    "image": "repoharness-memory-worker@sha256:576da2afdcd8b770a0c87f24261b3dac603aa8d5d43cecf9c6620110420f467a",
     "models_path": "/absolute/path/to/downloaded-memory-models",
     "models": {
       "embedding": {

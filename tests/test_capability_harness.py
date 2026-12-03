@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('capability_benchmark',ROOT/'scripts/capability_benchmark.py')

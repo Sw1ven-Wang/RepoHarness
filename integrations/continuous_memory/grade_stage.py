@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import uuid
 import xml.etree.ElementTree as ET
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 
 def grade(task,received_turn,candidate,grader_directory,output,image):

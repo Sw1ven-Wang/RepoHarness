@@ -6,11 +6,11 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from repo_code.cli import parser,provider
-from repo_code.models import Budget
-from repo_code.providers import OpenAIProvider,model_configuration,openai_tool_aliases
-from repo_code.service import RepoCode
-from repo_code.util import RepoError
+from RepoHarness.cli import parser,provider
+from RepoHarness.models import Budget
+from RepoHarness.providers import OpenAIProvider,model_configuration,openai_tool_aliases
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError
 from test_providers_mcp import FakeStream,Completion,chunk
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -57,7 +57,7 @@ def test_tool_alias_collision_is_rejected_before_api_call():
 
 
 def test_cli_passes_explicit_medium(monkeypatch):
-    monkeypatch.setattr('repo_code.cli.OpenAIProvider',lambda **kw:kw)
+    monkeypatch.setattr('RepoHarness.cli.OpenAIProvider',lambda **kw:kw)
     args=parser().parse_args(['--provider','openai','--model','gpt-6.1-sol',
         '--base-url','https://relay.invalid/v1','--reasoning-effort','medium','doctor'])
     assert provider(args)=={'model':'gpt-6.1-sol','base_url':'https://relay.invalid/v1','reasoning_effort':'medium'}
@@ -76,7 +76,7 @@ def test_env_endpoint_is_explicitly_pinned(monkeypatch):
 @pytest.mark.asyncio
 async def test_resume_cannot_change_medium_to_high(tmp_path):
     p=OpenAIProvider('m',client=object(),reasoning_effort='medium')
-    app=RepoCode(tmp_path/'state',p,sandbox='local')
+    app=RepoHarness(tmp_path/'state',p,sandbox='local')
     source=tmp_path/'source';source.mkdir()
     run=app.new_task('test',source,budget=Budget(model_calls=1))
     assert run['data']['model_config']['reasoning_effort']=='medium'

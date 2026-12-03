@@ -10,8 +10,8 @@ import json
 from pathlib import Path
 import sqlite3
 
-from repo_code.skill_impact import compare_skill_pairs, render_markdown
-from repo_code.util import atomic_write, digest
+from RepoHarness.skill_impact import compare_skill_pairs, render_markdown
+from RepoHarness.util import atomic_write, digest
 
 
 def _get(db, kind, ref):

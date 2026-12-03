@@ -64,8 +64,8 @@
   "forbidden_paths": [
     ".git",
     ".git/**",
-    ".repo-code",
-    ".repo-code/**"
+    ".RepoHarness",
+    ".RepoHarness/**"
   ],
   "protected_paths": [],
   "max_changed_files": 100,

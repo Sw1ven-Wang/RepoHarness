@@ -6,14 +6,14 @@ from pathlib import Path
 import shutil
 import time
 from evaluate_memory_v2 import provider,write
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.memory.working_state import semantic_message
-from repo_code.service import RepoHarness
-from repo_code.models import Budget,Contract,Check,Requirement
-from repo_code.acceptance import freeze_contract
-from repo_code.util import digest,atomic_write
-from repo_code.knowledge import project_scope
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.service import RepoHarness
+from RepoHarness.models import Budget,Contract,Check,Requirement
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.util import digest,atomic_write
+from RepoHarness.knowledge import project_scope
 
 ROOT=Path(__file__).resolve().parents[1]
 SAMPLES=[

@@ -3,21 +3,21 @@ import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-from repo_code.models import Candidate,Contract,Budget
-from repo_code.util import RepoError,digest
-from repo_code.governance import ComplexityGovernor,HoldoutVault,Lineage,DEFAULT_GATE
-from repo_code.evolved import EvolvedWorker
-from repo_code.observation import Observer,EvolutionQueue
-from repo_code.evaluation import SuiteEvaluator
-from repo_code.evolution import EvolutionEngine
-from repo_code.demo import task_fixture,coding_fixture,optimizer_fixture
+from RepoHarness.models import Candidate,Contract,Budget
+from RepoHarness.util import RepoError,digest
+from RepoHarness.governance import ComplexityGovernor,HoldoutVault,Lineage,DEFAULT_GATE
+from RepoHarness.evolved import EvolvedWorker
+from RepoHarness.observation import Observer,EvolutionQueue
+from RepoHarness.evaluation import SuiteEvaluator
+from RepoHarness.evolution import EvolutionEngine
+from RepoHarness.demo import task_fixture,coding_fixture,optimizer_fixture
 from conftest import new_run
 
 def candidate(app,changes=None,level=1,parents=None):
     return app.releases.candidate('pattern',changes or {'retry_policy':{'kind':'config','max_identical_failures':2,'require_new_evidence':True}},'test targeted replacement',['test-evidence'],parents=parents,level=level)
 
 def trusted_unit_gates(app,c):
-    from repo_code.regression import G4_PROTOCOL,G4_CASES,suite_digest
+    from RepoHarness.regression import G4_PROTOCOL,G4_CASES,suite_digest
     app.store.put('operator_config','integration',{'enabled':True,'reviewer':'UNIT-ONLY registry tests'})
     for gate in ['G0','G1','G2','G3','G4','G4b']:
         report={'passed':True,'fixture':'UNIT-ONLY synthetic signed report; not a benchmark',

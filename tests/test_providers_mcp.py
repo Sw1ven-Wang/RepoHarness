@@ -3,10 +3,10 @@ import json
 from pathlib import Path
 from types import SimpleNamespace as NS
 import pytest
-from repo_code.providers import OpenAIProvider,AnthropicProvider,openai_messages
-from repo_code.mcp import MCPClient,validate_schema
-from repo_code.models import Assistant
-from repo_code.util import RepoError
+from RepoHarness.providers import OpenAIProvider,AnthropicProvider,openai_messages
+from RepoHarness.mcp import MCPClient,validate_schema
+from RepoHarness.models import Assistant
+from RepoHarness.util import RepoError
 from conftest import new_run,tool
 
 class FakeStream:

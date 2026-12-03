@@ -5,8 +5,8 @@ import sys
 
 import pytest
 
-from repo_code.context import groups
-from repo_code.providers import ScriptedProvider
+from RepoHarness.context import groups
+from RepoHarness.providers import ScriptedProvider
 from test_candidate_review import action
 from test_review_workflow import setup
 
@@ -37,7 +37,7 @@ async def test_zero_diff_write_gets_a_recovery_turn(tmp_path, declared):
 
     async def execute_script(rid, folder, argv, *args, **kwargs):
         result = await original(rid, folder, argv, *args, **kwargs)
-        if argv == script or '__REPO_CODE_CHECK_COMPLETED_' in str(argv):
+        if argv == script or '__REPOHARNESS_CHECK_COMPLETED_' in str(argv):
             proc = subprocess.run([sys.executable, *argv[1:]], cwd=folder, capture_output=True, text=True, check=True)
             result.update(stdout=proc.stdout, stderr=proc.stderr, exit_code=proc.returncode)
             assert (folder / 'a.py').read_text() == 'value=0\n' * 120
@@ -111,7 +111,7 @@ async def test_reverted_draft_hands_off_focused_reproduction_once(tmp_path, appl
 
     async def run_check(rid, folder, argv, *args, **kwargs):
         result = await original(rid, folder, argv, *args, **kwargs)
-        if argv == check or '__REPO_CODE_CHECK_COMPLETED_' in str(argv):
+        if argv == check or '__REPOHARNESS_CHECK_COMPLETED_' in str(argv):
             proc = subprocess.run([sys.executable, '-B', *argv[1:]], cwd=folder, capture_output=True, text=True)
             result.update(exit_code=proc.returncode, stderr=proc.stderr, stdout=proc.stdout)
         elif argv == suite:
@@ -164,7 +164,7 @@ async def test_failed_check_requires_same_check_on_final_source(tmp_path, case):
 
     async def run_check(rid, folder, argv, *args, **kwargs):
         result = await original(rid, folder, argv, *args, **kwargs)
-        if argv == check or '__REPO_CODE_CHECK_COMPLETED_' in str(argv):
+        if argv == check or '__REPOHARNESS_CHECK_COMPLETED_' in str(argv):
             proc = subprocess.run([sys.executable, *argv[1:]], cwd=folder, capture_output=True, text=True)
             result.update(stdout=proc.stdout, stderr=proc.stderr, exit_code=proc.returncode)
         return result
@@ -182,15 +182,15 @@ async def test_failed_check_requires_same_check_on_final_source(tmp_path, case):
         if case in {'fixed','long_fixed'}:
             pair,=state['local_repair_pairs']
             assert pair['failed']!=pair['passed'] and pair['before']!=pair['after']
-            from repo_code.verified_stages import VerifiedStages
+            from RepoHarness.verified_stages import VerifiedStages
             stages=VerifiedStages(app.runtime)
             row,=[p for x in app.store.values(stages.KIND) if (p:=stages.payload(x)).get('local_repair_pairs')]
             assert pair['failed'] in row['refs'] and pair['passed'] in row['refs']
             if case=='long_fixed':
-                from repo_code.memory.evidence_pipeline import EvidencePipeline
-                from repo_code.memory.consolidation import Consolidator
-                from repo_code.memory.repository import MemoryRepository
-                from repo_code.memory.models import MemoryProfile
+                from RepoHarness.memory.evidence_pipeline import EvidencePipeline
+                from RepoHarness.memory.consolidation import Consolidator
+                from RepoHarness.memory.repository import MemoryRepository
+                from RepoHarness.memory.models import MemoryProfile
                 owner=Consolidator(MemoryRepository(app.store),app.runtime,MemoryProfile(mode='lexical_only'))
                 pipe=EvidencePipeline(owner);eid,=stages.materialize(row['id'])
                 meta,records,_=pipe.build(eid);chain,=meta.verification_summary['local_check_chains']
@@ -198,7 +198,7 @@ async def test_failed_check_requires_same_check_on_final_source(tmp_path, case):
                 sid=chain['passed'];assert len(records[sid]['fields']['stdout_excerpt'])>24000
                 selected,report=pipe.select(records,1024,[chain])
                 assert {chain[k] for k in ('failed','change','passed')}<=set(report['selected_ids'])
-                from repo_code.util import canonical,RepoError
+                from RepoHarness.util import canonical,RepoError
                 assert len(canonical(selected))<=1024
                 req={'evidence_id':sid,'source_digest':records[sid]['metadata']['content_digest'],
                      'selector':'stdout_excerpt','offset':30000,'max_bytes':64}

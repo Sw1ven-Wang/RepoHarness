@@ -5,14 +5,14 @@ import time
 
 import pytest
 
-from repo_code.context import ContextEngine, estimate_tokens, groups
-from repo_code.live_compact import LiveCompactProfile, plan_cut
-from repo_code.live_compact_state import LiveProjection
-from repo_code.memory.models import MemoryProfile
-from repo_code.models import Assistant, Budget, ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError, digest
+from RepoHarness.context import ContextEngine, estimate_tokens, groups
+from RepoHarness.live_compact import LiveCompactProfile, plan_cut
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.models import Assistant, Budget, ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError, digest
 from live_compact_helpers import history, low_profile, records, source_hashes
 
 
@@ -180,7 +180,7 @@ async def test_live_semantic_live_semantic_lifecycle_and_restart_preserve_source
     assert app.store.get('live_compact_cut',first_head['id'])==first_card
     groups(messages)
     original=app.memory.history.records(run['id']);app.close()
-    restarted=RepoCode(tmp_path/'host',ScriptedProvider(handler=extractor(captured)),sandbox='local',
+    restarted=RepoHarness(tmp_path/'host',ScriptedProvider(handler=extractor(captured)),sandbox='local',
         memory_profile=profile,context_compaction='live-experimental',live_compact_profile=low_profile())
     try:
         _,restored,final=await restarted.memory.prepare_context(run['id'],[])
@@ -235,7 +235,7 @@ async def test_tail_semantic_commit_fences_control_and_revocation(tmp_path,chang
 async def test_dynamic_budget_status_does_not_change_live_system_prefix(tmp_path,memory_enabled):
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False) if memory_enabled else None
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',memory_profile=profile,
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',memory_profile=profile,
                  context_compaction='live-experimental')
     run=app.new_task('Preserve the public API',source)
     async def prepare():
@@ -261,7 +261,7 @@ async def test_agent_records_each_attempt_and_known_failure_usage(tmp_path,failu
         if failure:raise ModelFailure('fixture')
         return Assistant(text='Done',usage={'input_tokens':17,'output_tokens':3,'cache_read_tokens':5})
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(handler=model),sandbox='local',context_compaction='live-experimental')
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(handler=model),sandbox='local',context_compaction='live-experimental')
     run=app.new_task('Inspect task',source)
     try:
         if failure:

@@ -1,17 +1,17 @@
 """New source is a new memory profile; old pins are never hot-reinterpreted."""
 import pytest
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.memory.models import MemoryProfile
-from repo_code.util import RepoError
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.util import RepoError
 from test_memory_v2_contracts import memory_app
 
 
 @pytest.mark.asyncio
 async def test_ROL_01_changed_implementation_requires_new_run(memory_app,monkeypatch):
     app,run,_=memory_app;original=run['data']['manifest']
-    monkeypatch.setattr('repo_code.memory.service.memory_implementation_digest',lambda:'sha256:'+'f'*64)
-    changed=RepoCode(app.store.root,ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
+    monkeypatch.setattr('RepoHarness.memory.service.memory_implementation_digest',lambda:'sha256:'+'f'*64)
+    changed=RepoHarness(app.store.root,ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
     with pytest.raises(RepoError) as error:
         await changed.execute(run['id'])
     assert error.value.code == 'RUN_MEMORY_CONFIGURATION_CHANGED'
@@ -21,9 +21,9 @@ async def test_ROL_01_changed_implementation_requires_new_run(memory_app,monkeyp
 
 def test_explicit_old_implementation_profile_is_rejected(memory_app,monkeypatch):
     app,run,_=memory_app
-    monkeypatch.setattr('repo_code.memory.service.memory_implementation_digest',lambda:'sha256:'+'e'*64)
+    monkeypatch.setattr('RepoHarness.memory.service.memory_implementation_digest',lambda:'sha256:'+'e'*64)
     with pytest.raises(RepoError) as error:
-        RepoCode(app.store.root,ScriptedProvider(),'local',memory_profile=app.memory.profile)
+        RepoHarness(app.store.root,ScriptedProvider(),'local',memory_profile=app.memory.profile)
     assert error.value.code=='MEMORY_IMPLEMENTATION_CHANGED'
 
 
@@ -40,16 +40,16 @@ async def test_ROL_02_disable_stops_new_and_pending_context_preserving_pins(memo
 
 def test_disabled_experimental_profile_does_not_change_default_legacy(memory_app):
     app,run,source=memory_app;app.memory.disable('Rollback fixture')
-    legacy=RepoCode(app.store.root,ScriptedProvider(),'local')
+    legacy=RepoHarness(app.store.root,ScriptedProvider(),'local')
     next_run=legacy.new_task('Legacy after rollback',source)
     assert next_run['data']['manifest'].get('memory_schema_version')!=2
 
 
 @pytest.mark.asyncio
 async def test_fresh_trial_states_never_import_previous_trial_writes(memory_app,tmp_path,monkeypatch):
-    from repo_code.demo import task_fixture
-    from repo_code.evaluation import TrialRunner
-    from repo_code.sandbox import Sandbox
+    from RepoHarness.demo import task_fixture
+    from RepoHarness.evaluation import TrialRunner
+    from RepoHarness.sandbox import Sandbox
     app,run,_=memory_app
     app.runtime.end(run['id'],'PARTIAL','Stopped template fixture')
     observed=[]
@@ -62,7 +62,7 @@ async def test_fresh_trial_states_never_import_previous_trial_writes(memory_app,
         trial.runtime.end(run_id,'PARTIAL','Isolation plumbing fixture')
         return trial.agent.report(run_id)
     monkeypatch.setattr(Sandbox,'run',preflight)
-    monkeypatch.setattr(RepoCode,'execute',execute)
+    monkeypatch.setattr(RepoHarness,'execute',execute)
     runner=TrialRunner(app,lambda public:ScriptedProvider(),isolated_states=True,trial_root=tmp_path/'trials')
     release=app.releases.active()['digest']
     for i in range(2):
@@ -72,8 +72,8 @@ async def test_fresh_trial_states_never_import_previous_trial_writes(memory_app,
 
 
 def test_environment_identity_includes_nested_memory_implementation(tmp_path,monkeypatch):
-    import repo_code.sandbox as module
-    from repo_code.storage import Store
+    import RepoHarness.sandbox as module
+    from RepoHarness.storage import Store
     package=tmp_path/'fake-package';(package/'memory').mkdir(parents=True)
     (package/'sandbox.py').write_text('# stable launcher')
     nested=package/'memory'/'compaction.py';nested.write_text('version=1')
@@ -86,11 +86,11 @@ def test_environment_identity_includes_nested_memory_implementation(tmp_path,mon
 
 @pytest.mark.asyncio
 async def test_trial_preflight_failure_blocks_created_run_before_paid_api(memory_app,tmp_path,monkeypatch):
-    from repo_code.demo import task_fixture
-    from repo_code.evaluation import TrialRunner
-    from repo_code.sandbox import Sandbox
-    from repo_code.storage import Store
-    from repo_code.runtime import Runtime
+    from RepoHarness.demo import task_fixture
+    from RepoHarness.evaluation import TrialRunner
+    from RepoHarness.sandbox import Sandbox
+    from RepoHarness.storage import Store
+    from RepoHarness.runtime import Runtime
     app,run,_=memory_app;app.runtime.end(run['id'],'PARTIAL','Stopped template fixture')
     async def failure(*args,**kw):return {'exit_code':1,'stdout':'','stderr':'injected workspace EIO'}
     monkeypatch.setattr(Sandbox,'run',failure)

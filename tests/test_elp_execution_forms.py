@@ -1,5 +1,5 @@
 import pytest
-from repo_code.commands import canonical_python, probe_assertion_argv
+from RepoHarness.commands import canonical_python, probe_assertion_argv
 
 
 def test_exact_supported_forms_have_identical_ast_input():

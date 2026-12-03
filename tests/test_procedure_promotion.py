@@ -3,18 +3,18 @@ import copy
 import json
 from types import SimpleNamespace
 import pytest
-from repo_code.procedure_promotion import ProcedurePromotion
-from repo_code.providers import ScriptedProvider
-from repo_code.models import Assistant, Contract, Requirement, Check
-from repo_code.acceptance import freeze_contract
-from repo_code.util import RepoError, ProviderNotDispatched, digest
+from RepoHarness.procedure_promotion import ProcedurePromotion
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.models import Assistant, Contract, Requirement, Check
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.util import RepoError, ProviderNotDispatched, digest
 from test_curator_evidence_pipeline import emit, provider
 from test_procedure_draft_p0 import draft
 from test_review_workflow import setup
-from repo_code.episodes import EpisodeBuilder
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.models import MemoryProfile
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.models import MemoryProfile
 
 
 async def fixture(tmp_path):
@@ -80,7 +80,7 @@ class Runner:
 @pytest.mark.asyncio
 @pytest.mark.parametrize('decision', ['APPROVED', 'REJECTED'])
 async def test_binding_protocol_visible_to_both_review_stages_without_tool_authority(tmp_path, decision):
-    from repo_code.tool_models import definitions
+    from RepoHarness.tool_models import definitions
     app,d,t,probes,plan,review = await fixture(tmp_path)
     seen = {}
     plan['binding_slots'] = {'implementation': {'kind': 'path', 'purpose': 'Locate the current reconstruction boundary'}}

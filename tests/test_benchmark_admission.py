@@ -1,16 +1,16 @@
 """Host stage imports, finite signed allocations, and raw-history isolation."""
 import copy
 import pytest
-from repo_code.benchmark import TrustedStageLoader,admit_budget
-from repo_code.models import Budget,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError,Faults,digest
+from RepoHarness.benchmark import TrustedStageLoader,admit_budget
+from RepoHarness.models import Budget,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError,Faults,digest
 
 
 def setup(tmp_path,**budget):
     source=tmp_path/'source';source.mkdir();(source/'first.py').write_bytes(b'initial\n')
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local')
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local')
     run=app.new_task('first request',source,conversation=True,authorize_write=True,authorize_process=True,
                      budget=Budget(tool_calls=1000,wall_seconds=1800))
     admit_budget(app.runtime,run['id'],experiment_digest=digest('frozen-spec'),
@@ -34,11 +34,11 @@ def test_finite_allocation_survives_restart_and_default_task_cap_remains(tmp_pat
     app.runtime.consume(run['id'],'tool_calls',600)
     assert app.runtime.budget_limits(app.runtime.run(run['id']))['model_calls']==2000
     app.close()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local')
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local')
     assert app.runtime.run(run['id'])['data']['budget_used']=={'model_calls':600,'tool_calls':600,'child_calls':0}
     assert app.runtime.budget_limits(app.runtime.run(run['id']))['tool_calls']==5000
     app.close()
-    plain=tmp_path/'plain';plain.mkdir();app=RepoCode(tmp_path/'plain-host',ScriptedProvider(),sandbox='local')
+    plain=tmp_path/'plain';plain.mkdir();app=RepoHarness(tmp_path/'plain-host',ScriptedProvider(),sandbox='local')
     run=app.new_task('ordinary',plain,budget=Budget(tool_calls=5000))
     app.runtime.consume(run['id'],'tool_calls',1000)
     with pytest.raises(RepoError,match='TASK_TOTAL_BUDGET'):app.runtime.consume(run['id'],'tool_calls',1)
@@ -128,7 +128,7 @@ def test_stage_crashes_reconcile_exactly_once(tmp_path,point):
     with pytest.raises(Crash):loader.admit(run['id'],'next',{'two.py':b'two','three.py':b'three'},['two.py','three.py'],prompt_digest=digest('next'),expected_before=ws.snapshot())
     if point!='stage_after_commit':
         with pytest.raises(RepoError,match='BENCHMARK_STAGE_RECOVERY_REQUIRED'):app.submit_turn(run['id'],'next','next')
-    app.close();app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local')
+    app.close();app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local')
     recovered=TrustedStageLoader(app.runtime).recover(run['id'])
     assert recovered is None or recovered['status']=='COMMITTED'
     assert app.runtime.workspace(app.runtime.run(run['id'])).read('three.py')['content']=='three'

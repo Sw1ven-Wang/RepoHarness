@@ -5,8 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-from repo_code.models import Contract
-from repo_code.acceptance import validate_contract
+from RepoHarness.models import Contract
+from RepoHarness.acceptance import validate_contract
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -36,8 +36,8 @@ def test_preflight_without_credentials_does_not_run_fake_or_live(tmp_path):
     assert not state.exists()
 
 import pytest
-from repo_code.models import Budget
-from repo_code.util import atomic_write
+from RepoHarness.models import Budget
+from RepoHarness.util import atomic_write
 
 REFERENCE_SOLUTIONS={
     'bugfix-average':{'stats.py':'def average(values):\n    return sum(values)/len(values) if values else None\n'},

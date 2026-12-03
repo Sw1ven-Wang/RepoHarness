@@ -3,19 +3,19 @@ import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
 import pytest
-from repo_code.memory.budget import ContextBudgetCoordinator
-from repo_code.context import input_token_scale
-from repo_code.models import Budget,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError
+from RepoHarness.memory.budget import ContextBudgetCoordinator
+from RepoHarness.context import input_token_scale
+from RepoHarness.models import Budget,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError
 
 
 @pytest.mark.parametrize('kind',['tool','wall','task'])
 @pytest.mark.asyncio
 async def test_denied_operation_commits_non_dispatch_before_budget_exception(tmp_path,kind):
     source=tmp_path/'input';source.mkdir();(source/'a.txt').write_text('before')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     run=app.new_task('Budget fixture',source,budget=Budget(tool_calls=1),authorize_write=True)
     read=app.broker.register_call(run['id'],'read',ToolCall(id='r',name='read',arguments={'path':'a.txt'}))
     await app.broker.submit(read)
@@ -42,7 +42,7 @@ async def test_denied_operation_commits_non_dispatch_before_budget_exception(tmp
 @pytest.mark.asyncio
 async def test_two_distinct_requests_contend_for_one_remaining_slot(tmp_path):
     source=tmp_path/'input';source.mkdir()
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     run=app.new_task('Concurrent budget fixture',source,budget=Budget(tool_calls=1),authorize_write=True)
     calls=[app.broker.register_call(run['id'],'t',ToolCall(id=str(i),name='create',arguments={'path':str(i)+'.txt','content':'once'})) for i in range(2)]
     results=await asyncio.gather(*(app.broker.submit(c) for c in calls),return_exceptions=True)
@@ -87,9 +87,9 @@ def test_actual_budget_violations_still_distinguished_from_unused_reservations(u
 
 
 def test_legacy_context_repackages_after_provider_feedback(tmp_path):
-    from repo_code.context import ContextEngine,estimate_tokens
+    from RepoHarness.context import ContextEngine,estimate_tokens
     source=tmp_path/'input';source.mkdir()
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     run=app.new_task('Preserve task',source)
     for i in range(8):app.store.append_message(run['id'],{'role':'user','content':str(i)+' detail '*600})
     provider=SimpleNamespace(observed_input_scale=1.0)

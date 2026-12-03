@@ -4,9 +4,9 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
-from repo_code.service import RepoHarness
-from repo_code.providers import OpenAIProvider,AnthropicProvider
-from repo_code.models import Contract,Budget
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import OpenAIProvider,AnthropicProvider
+from RepoHarness.models import Contract,Budget
 
 async def run(args):
     options={'base_url':args.base_url}

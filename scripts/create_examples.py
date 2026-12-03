@@ -1,8 +1,8 @@
 """Regenerate reviewed demonstration contracts (not a production acceptance oracle)."""
 import json
 from pathlib import Path
-from repo_code.models import Contract,Requirement,Check
-from repo_code.acceptance import freeze_contract
+from RepoHarness.models import Contract,Requirement,Check
+from RepoHarness.acceptance import freeze_contract
 
 root=Path(__file__).resolve().parents[1]/'examples'
 root.mkdir(exist_ok=True)

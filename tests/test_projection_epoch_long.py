@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from repo_code.context import ContextEngine, estimate_tokens, groups
-from repo_code.live_compact_state import LiveProjection
-from repo_code.models import Assistant, ToolCall
-from repo_code.projection_epoch import EpochProjection
-from repo_code.util import RepoError, digest
+from RepoHarness.context import ContextEngine, estimate_tokens, groups
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.models import Assistant, ToolCall
+from RepoHarness.projection_epoch import EpochProjection
+from RepoHarness.util import RepoError, digest
 from epoch_helpers import new_app, raw_hash, tool
 
 WINDOW = 262144
@@ -29,14 +29,14 @@ def report(name, body):
 async def test_synthetic_continuous_turns(tmp_path, mode, count):
     app, run = new_app(tmp_path, mode=mode, source_lines=1200)
     rid = run['id']
-    from repo_code.providers import OpenAIProvider
+    from RepoHarness.providers import OpenAIProvider
     native=OpenAIProvider.__new__(OpenAIProvider)
     native.model='offline-wire';native.max_tokens=RESERVE;native.temperature=None
     native.reasoning_effort=None;native.thinking=None
     serialize=lambda s,m,t:native.build_request(s,m,t)[0]
     engine = ContextEngine(app.store, app.runtime,request_serializer=serialize,output_reserve=RESERVE)
     # Use the frozen Host tool schema as well as the actual fixed output reserve.
-    from repo_code.tool_models import definitions
+    from RepoHarness.tool_models import definitions
     tools = definitions()
     curve = []
     failure = None
@@ -115,8 +115,8 @@ async def test_synthetic_continuous_turns(tmp_path, mode, count):
 
 
 async def test_twenty_stages_through_execute_and_native_wire(tmp_path, monkeypatch):
-    from repo_code.governance import DEFAULTS
-    from repo_code.providers import OpenAIProvider
+    from RepoHarness.governance import DEFAULTS
+    from RepoHarness.providers import OpenAIProvider
     monkeypatch.setitem(DEFAULTS, 'context_policy', {'kind': 'config', 'max_tokens': WINDOW, 'reserve_tokens': RESERVE})
     app, run = new_app(tmp_path)
     rid = run['id']

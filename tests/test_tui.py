@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from repo_code.storage import Store
+from RepoHarness.storage import Store
 
 
 def test_interactive_turns_and_diff(tmp_path):
@@ -19,7 +19,7 @@ def test_interactive_turns_and_diff(tmp_path):
     ]))
     state = tmp_path / 'state'
     result = subprocess.run([
-        sys.executable, '-m', 'repo_code', '--sandbox', 'local',
+        sys.executable, '-m', 'RepoHarness', '--sandbox', 'local',
         '--state-root', str(state), '--script', str(script), 'tui',
         '--workspace', str(seed), '--allow-write',
     ], input='/runs\nCreate file\n/diff\nExplain\n/report\n/finish\n/quit\n',
@@ -45,7 +45,7 @@ def test_inline_approval(tmp_path, decision, creates_file):
     ]))
     state = tmp_path / 'state'
     result = subprocess.run([
-        sys.executable, '-m', 'repo_code', '--sandbox', 'local',
+        sys.executable, '-m', 'RepoHarness', '--sandbox', 'local',
         '--state-root', str(state), '--script', str(script), 'tui', '--workspace', str(seed),
     ], input=f'Create calculator\n{decision}\n/quit\n', capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
@@ -68,7 +68,7 @@ async def test_composer_keys(keys, pending, expected):
     from prompt_toolkit.application import create_app_session
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
-    from repo_code.terminal_ui import Composer
+    from RepoHarness.terminal_ui import Composer
 
     with create_pipe_input() as source, create_app_session(input=source, output=DummyOutput()):
         source.send_text(keys)
@@ -95,7 +95,7 @@ def test_retry_asks_operator_and_resumes_same_task(tmp_path):
     ]))
     state = tmp_path / 'state'
     result = subprocess.run([
-        sys.executable, '-m', 'repo_code', '--sandbox', 'local', '--state-root', str(state),
+        sys.executable, '-m', 'RepoHarness', '--sandbox', 'local', '--state-root', str(state),
         '--script', str(script), 'tui', '--workspace', str(workspace),
     ], input='Update notes\n/approve\nReplace existing with updated.\n/allow-file\n/deny\n/quit\n',
        capture_output=True, text=True, timeout=30)
@@ -117,7 +117,7 @@ def test_model_question_preserves_contract(tmp_path):
     contract = Path(__file__).resolve().parents[1] / 'examples/answer.contract.json'
     state = tmp_path / 'state'
     result = subprocess.run([
-        sys.executable, '-m', 'repo_code', '--sandbox', 'local', '--state-root', str(state),
+        sys.executable, '-m', 'RepoHarness', '--sandbox', 'local', '--state-root', str(state),
         '--script', str(script), 'tui', '--workspace', str(workspace), '--contract', str(contract),
     ], input='Implement the contract\nFunction interface.\n/quit\n', capture_output=True,
        text=True, timeout=30)
@@ -130,7 +130,7 @@ def test_model_question_preserves_contract(tmp_path):
 
 
 def test_repeated_process_failure_asks_before_next_attempt(tmp_path):
-    from repo_code.cli import dispatch, parser
+    from RepoHarness.cli import dispatch, parser
     import asyncio
 
     workspace = tmp_path / 'workspace'
@@ -145,7 +145,7 @@ def test_repeated_process_failure_asks_before_next_attempt(tmp_path):
     args = parser().parse_args(['--sandbox', 'local', '--state-root', str(state),
                                 '--script', str(script), 'tui', '--workspace', str(workspace),
                                 '--allow-process'])
-    from repo_code.tui import Terminal
+    from RepoHarness.tui import Terminal
     terminal = Terminal(args)
     asyncio.run(terminal.submit('Run verification', dispatch))
     assert terminal.waiting and not terminal.pending_key
@@ -157,8 +157,8 @@ def test_repeated_process_failure_asks_before_next_attempt(tmp_path):
 
 @pytest.mark.asyncio
 async def test_model_effort_and_permission_settings(tmp_path):
-    from repo_code.cli import dispatch, parser
-    from repo_code.tui import Terminal
+    from RepoHarness.cli import dispatch, parser
+    from RepoHarness.tui import Terminal
 
     args = parser().parse_args(['--provider', 'openai', '--model', 'initial',
                                 '--state-root', str(tmp_path / 'state'), '--sandbox', 'local', 'tui'])
@@ -189,8 +189,8 @@ async def test_model_effort_and_permission_settings(tmp_path):
 
 @pytest.mark.asyncio
 async def test_switch_session_fold_and_continue(tmp_path, capsys):
-    from repo_code.cli import dispatch, parser
-    from repo_code.tui import Terminal
+    from RepoHarness.cli import dispatch, parser
+    from RepoHarness.tui import Terminal
 
     workspace = tmp_path / 'project'
     workspace.mkdir()
@@ -227,9 +227,9 @@ async def test_switch_session_fold_and_continue(tmp_path, capsys):
 
 @pytest.mark.asyncio
 async def test_reopen_legacy_with_live_defaults_and_approve(tmp_path):
-    from repo_code.cli import dispatch, parser
-    from repo_code.tui import Terminal
-    from repo_code.util import RepoError
+    from RepoHarness.cli import dispatch, parser
+    from RepoHarness.tui import Terminal
+    from RepoHarness.util import RepoError
 
     project = tmp_path / 'project'
     project.mkdir()
@@ -274,8 +274,8 @@ async def test_reopen_legacy_with_live_defaults_and_approve(tmp_path):
 
 @pytest.mark.asyncio
 async def test_recent_sessions_history_pages_and_tool_details(tmp_path, capsys):
-    from repo_code.cli import dispatch, parser
-    from repo_code.tui import Terminal
+    from RepoHarness.cli import dispatch, parser
+    from RepoHarness.tui import Terminal
 
     workspace = tmp_path / 'project'
     workspace.mkdir()

@@ -4,11 +4,11 @@ import asyncio
 import json
 from pathlib import Path
 from evaluate_memory_v2 import provider,write
-from repo_code.memory.models import MemoryProfile
-from repo_code.models import Contract,Check,Requirement,Budget
-from repo_code.acceptance import freeze_contract
-from repo_code.service import RepoHarness
-from repo_code.util import digest
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.models import Contract,Check,Requirement,Budget
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import digest
 
 ROOT=Path(__file__).resolve().parents[1]
 

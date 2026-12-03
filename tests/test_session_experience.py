@@ -1,8 +1,8 @@
 """Offline protocol fixtures; synthetic validation is never a benefit claim."""
 import pytest
-from repo_code.util import RepoError,digest
-from repo_code.capabilities import CapabilityRouter
-from repo_code.session_experience import SessionExperiences
+from RepoHarness.util import RepoError,digest
+from RepoHarness.capabilities import CapabilityRouter
+from RepoHarness.session_experience import SessionExperiences
 from test_procedure_promotion import fixture,Runner,model
 from test_review_workflow import tool
 
@@ -37,9 +37,9 @@ async def test_session_reuses_on_later_task_without_publishing_and_persists(tmp_
         assert receipt['applied']
         s.feedback(run['id'],{'state':'SUCCEEDED','application_receipts':[ref]})
         assert app.store.values('session_feedback') and s.entries(run['id'])
-        from repo_code.service import RepoCode
-        from repo_code.providers import ScriptedProvider
-        reopened=RepoCode(app.store.root,ScriptedProvider(),sandbox='local')
+        from RepoHarness.service import RepoHarness
+        from RepoHarness.providers import ScriptedProvider
+        reopened=RepoHarness(app.store.root,ScriptedProvider(),sandbox='local')
         try:assert reopened.session_experiences().entries(run['id'])==s.entries(run['id'])
         finally:reopened.close()
         assert not app.store.get('capability_trial',run['id'])
@@ -109,8 +109,8 @@ async def test_scripted_coordinator_cannot_mint_real_session_grant(tmp_path):
 
 @pytest.mark.asyncio
 async def test_native_agent_injects_session_guidance_without_trial_release(tmp_path):
-    from repo_code.providers import ScriptedProvider
-    from repo_code.models import Assistant,ToolCall
+    from RepoHarness.providers import ScriptedProvider
+    from RepoHarness.models import Assistant,ToolCall
     app,flow,d,s,sid,gid,unused,result=await prepared(tmp_path)
     seen=[]
     try:

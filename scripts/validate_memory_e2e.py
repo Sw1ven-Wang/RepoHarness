@@ -6,16 +6,16 @@ publication, approval or default activation is performed by this runner.
 from __future__ import annotations
 import argparse,asyncio,contextlib,hashlib,json,shutil,sqlite3,tempfile
 from pathlib import Path
-from repo_code.service import RepoHarness
-from repo_code.providers import ScriptedProvider,model_configuration
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.working_state import semantic_message
-from repo_code.governance import HoldoutVault
-from repo_code.regression import CandidateRegression,validate_g4_report
-from repo_code.evaluation import TrialRunner
-from repo_code.maintenance import Maintenance
-from repo_code.models import Candidate
-from repo_code.util import RepoError,digest
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider,model_configuration
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.governance import HoldoutVault
+from RepoHarness.regression import CandidateRegression,validate_g4_report
+from RepoHarness.evaluation import TrialRunner
+from RepoHarness.maintenance import Maintenance
+from RepoHarness.models import Candidate
+from RepoHarness.util import RepoError,digest
 from evaluate_memory_v2 import provider,write
 from memory_repair_dev import BudgetAuditProvider
 from memory_task_trials import tasks as dev_tasks

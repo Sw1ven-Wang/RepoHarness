@@ -10,6 +10,8 @@ dist/
 reports/
 .repo-code/
 .repo-code-auth/
+.RepoHarness/
+.RepoHarness-auth/
 auth/
 credentials/
 private/

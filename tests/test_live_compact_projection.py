@@ -1,12 +1,12 @@
 import json
 import pytest
 
-from repo_code.context import ContextEngine,groups
-from repo_code.live_compact_state import LiveProjection
-from repo_code.models import ToolCall
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.util import RepoError,digest
+from RepoHarness.context import ContextEngine,groups
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.models import ToolCall
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.util import RepoError,digest
 from live_compact_helpers import history,source_hashes,low_profile
 
 
@@ -37,7 +37,7 @@ async def test_restart_and_repeated_build_have_identical_cards_and_monotonic_hea
     # budget changes. The projected protocol history must replay identically.
     assert first[1][:-1]==second[1][:-1]
     assert app.store.get('projection',run['id'])['live_compact']['reason']=='UNCHANGED_SNAPSHOT'
-    restarted=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction='live-experimental',live_compact_profile=low_profile())
+    restarted=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction='live-experimental',live_compact_profile=low_profile())
     assert ContextEngine(restarted.store,restarted.runtime).build(run['id'],[],{'max_tokens':32000})[1][:-1]==first[1][:-1]
     assert restarted.store.get('live_compact_head',run['id'])==old
     assert len(restarted.store.values('live_compact_cut'))==1
@@ -65,7 +65,7 @@ async def test_default_legacy_is_unchanged_and_resume_requires_same_profile(tmp_
     assert 'context_compaction' not in run['data']['manifest']
     engine=ContextEngine(app.store,app.runtime);engine.build(run['id'],[],{'max_tokens':32000})
     assert 'live_compact' not in app.store.get('projection',run['id'])
-    switched=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction='live-experimental')
+    switched=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction='live-experimental')
     with pytest.raises(RepoError,match='Resume with the original'):await switched.execute(run['id'])
 
 
@@ -101,10 +101,10 @@ async def test_native_prefix_metric_is_not_a_cache_hit(tmp_path):
 @pytest.mark.parametrize('mode',['legacy','live-experimental'])
 @pytest.mark.parametrize('memory_enabled',[False,True])
 async def test_benchmark_trials_inherit_selected_compaction_profile(tmp_path,monkeypatch,mode,memory_enabled):
-    from repo_code import evaluation
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness import evaluation
+    from RepoHarness.memory.models import MemoryProfile
     profile=low_profile() if mode=='live-experimental' else None
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction=mode,
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction=mode,
         live_compact_profile=profile,
         memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False) if memory_enabled else None)
     class Captured(BaseException):pass

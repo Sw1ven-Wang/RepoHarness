@@ -2,8 +2,8 @@ import sys
 
 import pytest
 
-from repo_code.sandbox import Sandbox
-from repo_code.storage import Store
+from RepoHarness.sandbox import Sandbox
+from RepoHarness.storage import Store
 
 
 @pytest.mark.parametrize("alias", ["python", "python3", "pytest"])

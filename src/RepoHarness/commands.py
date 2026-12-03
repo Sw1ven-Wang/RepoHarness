@@ -166,7 +166,7 @@ def probe_assertion_argv(probe_argv, assertion_argv):
     captured = []
     for index, call in printed:
         expression = call.args[0] if len(call.args) == 1 else ast.Tuple(elts=call.args, ctx=ast.Load())
-        name = f'_repo_code_probe_{index}'
+        name = f'_RepoHarness_probe_{index}'
         while name in used_names:
             name += '_'
         probe.body[index] = ast.Assign(targets=[ast.Name(id=name, ctx=ast.Store())], value=expression)

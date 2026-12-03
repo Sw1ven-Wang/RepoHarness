@@ -11,11 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from repo_code.acceptance import GRADER_VERSION
-from repo_code.skill_impact import (collect_run_skill_trace, compare_skill_pairs, impact_plan,
+from RepoHarness.acceptance import GRADER_VERSION
+from RepoHarness.skill_impact import (collect_run_skill_trace, compare_skill_pairs, impact_plan,
                                    _observed_usage, persist_skill_impact)
-from repo_code.storage import Store
-from repo_code.util import canonical, digest
+from RepoHarness.storage import Store
+from RepoHarness.util import canonical, digest
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def test_target_funnel_distinguishes_offer_binding_and_executed_steps(trace_stor
 
 def test_other_skill_never_applies_to_target(trace_store):
     """I01, I04: a different Skill's success cannot satisfy the target."""
-    from repo_code.skill_impact import normalize_trial
+    from RepoHarness.skill_impact import normalize_trial
     store, run, target, other, route = trace_store
     rid = route(other)
     traces, complete = collect_run_skill_trace(store, run, {'application_receipts': [rid]})

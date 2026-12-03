@@ -3,11 +3,11 @@ import json
 
 import pytest
 
-from repo_code.context import ContextEngine, groups, mandatory_native_group
-from repo_code.live_compact import LiveCompactProfile, card_messages, plan_cut
-from repo_code.live_compact_state import LiveProjection
-from repo_code.providers import OpenAIProvider
-from repo_code.util import RepoError, digest
+from RepoHarness.context import ContextEngine, groups, mandatory_native_group
+from RepoHarness.live_compact import LiveCompactProfile, card_messages, plan_cut
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.util import RepoError, digest
 from live_compact_helpers import history, records, source_hashes, low_profile
 
 
@@ -82,9 +82,9 @@ async def test_committed_projection_replays_and_tampering_is_rejected(tmp_path):
 
 
 def test_frozen_live_fallback_keeps_original_reasoning_floor(tmp_path):
-    from repo_code.service import RepoCode
-    from repo_code.providers import ScriptedProvider
-    seed=tmp_path/'seed';seed.mkdir();app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.providers import ScriptedProvider
+    seed=tmp_path/'seed';seed.mkdir();app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',
         context_compaction='live-experimental',live_compact_profile={'preserve_reasoning':True})
     app.provider.preserve_reasoning=True
     run=app.new_task('mandatory protocol',seed)
@@ -102,11 +102,11 @@ def test_shared_fallback_archives_known_reasoning_with_exact_raw_source(tmp_path
     # The additive contract permits whole old known-string groups to leave the
     # request. It never permits editing a retained field or guessing an opaque
     # native protocol. Frozen experimental mode retains its original floor above.
-    from repo_code.service import RepoCode
-    from repo_code.providers import ScriptedProvider
-    from repo_code.memory.budget import ContextBudgetCoordinator
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.providers import ScriptedProvider
+    from RepoHarness.memory.budget import ContextBudgetCoordinator
     seed=tmp_path/'seed';seed.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction=mode)
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction=mode)
     provider=OpenAIProvider('offline',client=object(),max_tokens=1024)
     provider.preserve_reasoning=True
     run=app.new_task('known-string whole-group recovery',seed);rid=run['id']

@@ -1,4 +1,4 @@
-"""Explicit Docker tests: REPO_CODE_DOCKER_IMAGE must be a local pinned image."""
+"""Explicit Docker tests: REPOHARNESS_DOCKER_IMAGE must be a local pinned image."""
 import json
 import os
 import subprocess
@@ -7,19 +7,19 @@ from pathlib import Path
 
 import pytest
 
-from repo_code.acceptance import freeze_contract
-from repo_code.models import Contract,Requirement,Check
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.models import Contract,Requirement,Check
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
 
 pytestmark=[pytest.mark.isolation,pytest.mark.docker_backend]
 
 
 @pytest.mark.asyncio
 async def test_benchmark_process_import_preserves_stage_protected_paths(docker_app,tmp_path):
-    from repo_code.benchmark import TrustedStageLoader,admit_budget
-    from repo_code.models import ToolCall
-    from repo_code.util import digest
+    from RepoHarness.benchmark import TrustedStageLoader,admit_budget
+    from RepoHarness.models import ToolCall
+    from RepoHarness.util import digest
     seed=tmp_path/'bench-seed';seed.mkdir()
     run=docker_app.new_task('Web source',seed,conversation=True,authorize_write=True,authorize_process=True)
     admit_budget(docker_app.runtime,run['id'],experiment_digest=digest('docker-stage-control'),
@@ -37,9 +37,9 @@ async def test_benchmark_process_import_preserves_stage_protected_paths(docker_a
 
 @pytest.fixture
 def docker_app(tmp_path):
-    image=os.getenv('REPO_CODE_DOCKER_IMAGE')
-    if not image:pytest.skip('Set REPO_CODE_DOCKER_IMAGE to opt into Docker integration tests')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),sandbox='docker',image=image)
+    image=os.getenv('REPOHARNESS_DOCKER_IMAGE')
+    if not image:pytest.skip('Set REPOHARNESS_DOCKER_IMAGE to opt into Docker integration tests')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),sandbox='docker',image=image)
     yield app
     for row in app.store.values('lease'):
         app.sandbox.stop_run(row['run_id'])
@@ -47,7 +47,7 @@ def docker_app(tmp_path):
 
 @pytest.mark.asyncio
 async def test_docker_restrictions_and_no_host_credentials(docker_app,tmp_path,monkeypatch):
-    monkeypatch.setenv('REPO_CODE_TEST_HOST_SECRET','sentinel')
+    monkeypatch.setenv('REPOHARNESS_TEST_HOST_SECRET','sentinel')
     work=tmp_path/'work';work.mkdir()
     code='''import os,json,socket,pathlib
 s=socket.socket();s.settimeout(1)
@@ -59,7 +59,7 @@ except OSError:root_readonly=True
 status=dict(line.split(':',1) for line in pathlib.Path('/proc/self/status').read_text().splitlines() if ':' in line)
 print(json.dumps({'uid':os.getuid(),'network_denied':network_denied,'root_readonly':root_readonly,
  'capabilities':int(status['CapEff'].strip(),16),'no_new_privs':status['NoNewPrivs'].strip(),
- 'credentials_absent':not any(k in os.environ for k in ['OPENAI_API_KEY','ANTHROPIC_API_KEY','REPO_CODE_TEST_HOST_SECRET']),
+ 'credentials_absent':not any(k in os.environ for k in ['OPENAI_API_KEY','ANTHROPIC_API_KEY','REPOHARNESS_TEST_HOST_SECRET']),
  'memory_limit':pathlib.Path('/sys/fs/cgroup/memory.max').read_text().strip()}))
 '''
     result=await docker_app.sandbox.run('restrictions',work,['python','-c',code],timeout=15,readonly=True)
@@ -92,12 +92,12 @@ async def test_docker_timeout_removes_owned_container(docker_app,tmp_path):
     result=await docker_app.sandbox.run('timeout',work,['python','-c','import time;time.sleep(30)'],timeout=1)
     assert result['timeout'] and result['exit_code']!=0
     assert docker_app.sandbox.resources_stopped('timeout')
-    probe=subprocess.run(['docker','ps','-aq','--filter','name=repo-code-'+result['lease_id']],capture_output=True,text=True,timeout=15)
+    probe=subprocess.run(['docker','ps','-aq','--filter','name=RepoHarness-'+result['lease_id']],capture_output=True,text=True,timeout=15)
     assert probe.returncode==0 and not probe.stdout.strip()
 
 
 def test_docker_doctor_reports_actual_network_denial(docker_app,tmp_path):
-    command=[sys.executable,'-m','repo_code','--state-root',str(tmp_path/'doctor-state'),
+    command=[sys.executable,'-m','RepoHarness','--state-root',str(tmp_path/'doctor-state'),
              '--sandbox','docker','--image',docker_app.sandbox.image,'doctor']
     result=subprocess.run(command,capture_output=True,text=True,timeout=30)
     assert result.returncode==0,result.stderr
@@ -122,7 +122,7 @@ async def test_docker_external_verdict_controls_delivery(docker_app,tmp_path,val
 
 @pytest.mark.asyncio
 async def test_docker_candidate_g4_completes_all_cases(docker_app):
-    from repo_code.regression import CandidateRegression,validate_g4_report
+    from RepoHarness.regression import CandidateRegression,validate_g4_report
     candidate=docker_app.releases.candidate('docker-g4',
         {'retry_policy':{'kind':'config','max_identical_failures':2,'require_new_evidence':True}},
         'Verify Docker candidate compatibility',['docker-g4-regression'])

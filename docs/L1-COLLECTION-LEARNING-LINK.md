@@ -113,7 +113,7 @@ continues through the existing independent transfer checks and Release gates;
 this API neither grants Release approval nor changes the active Release.
 # Nominating a draft by a shared mechanism
 
-The Host may use `repo_code.qualification_catalog.QualificationCatalog` when the
+The Host may use `RepoHarness.qualification_catalog.QualificationCatalog` when the
 task titles or dataset family labels do not describe the repair. Construct the
 catalog **before execution**, with a trusted set of public starting files per
 task, fixed source/support/target roles, and operator-defined mechanism rules.

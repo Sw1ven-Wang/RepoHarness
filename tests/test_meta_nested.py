@@ -1,13 +1,13 @@
 import json
 import pytest
-from repo_code.models import Candidate
-from repo_code.governance import HoldoutVault
-from repo_code.meta import MetaEvaluator
-from repo_code.demo import task_fixture,optimizer_fixture
-from repo_code.util import RepoError
-from repo_code.evolved import EvolvedWorker
-from repo_code.providers import ScriptedProvider
-from repo_code.models import Assistant
+from RepoHarness.models import Candidate
+from RepoHarness.governance import HoldoutVault
+from RepoHarness.meta import MetaEvaluator
+from RepoHarness.demo import task_fixture,optimizer_fixture
+from RepoHarness.util import RepoError
+from RepoHarness.evolved import EvolvedWorker
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.models import Assistant
 
 
 def problem(name):
@@ -45,7 +45,7 @@ async def test_full_nested_meta_comparison_and_default_disabled(app):
     assert all(e['fresh_instance'] and e['all_model_calls']>0 and len(e['attempts'])>0 for e in episodes)
     assert all(e['protocol']=='nested-l2-propose-l1-search-l0-trials-v1' for e in episodes)
     assert any(len(e['attempts'])==2 for e in episodes)
-    assert app.store.get('gate',__import__('repo_code.util',fromlist=['digest']).digest([c.id,'META']))['payload']['passed']
+    assert app.store.get('gate',__import__('RepoHarness.util',fromlist=['digest']).digest([c.id,'META']))['payload']['passed']
 
 @pytest.mark.asyncio
 async def test_evolved_optimizer_can_request_model_but_not_tools(app):

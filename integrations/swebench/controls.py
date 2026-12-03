@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import docker
 from swebench.harness.test_spec.test_spec import make_test_spec
 
-ROOT=Path(os.environ.get('REPO_CODE_EVAL_ROOT','/eval')); OUT=ROOT/'pilot2'
+ROOT=Path(os.environ.get('REPOHARNESS_EVAL_ROOT','/eval')); OUT=ROOT/'pilot2'
 
 def write(path, value):
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -79,7 +79,7 @@ def main():
     if a.phase=='images': return images()
     if a.phase=='baseline':
         ids=(OUT/'frozen/dev_pilot_ids.txt').read_text().split()
-        patch='diff --git a/_repo_code_negative_control.txt b/_repo_code_negative_control.txt\nnew file mode 100644\n--- /dev/null\n+++ b/_repo_code_negative_control.txt\n@@ -0,0 +1 @@\n+Baseline control; no implementation changes.\n'
+        patch='diff --git a/_RepoHarness_negative_control.txt b/_RepoHarness_negative_control.txt\nnew file mode 100644\n--- /dev/null\n+++ b/_RepoHarness_negative_control.txt\n@@ -0,0 +1 @@\n+Baseline control; no implementation changes.\n'
         (ROOT/'trusted/baseline_predictions.jsonl').write_text(''.join(json.dumps({'instance_id':i,'model_name_or_path':'CONTROL_baseline','model_patch':patch})+'\n' for i in ids))
     grade(a.phase,OUT/'results/dev_predictions.jsonl' if a.phase=='agent' else None)
 

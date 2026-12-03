@@ -1,7 +1,7 @@
 """R4 source metadata, crash atomicity, and honest pre-dispatch accounting."""
 import pytest
-from repo_code.util import RepoError,digest
-from repo_code.memory.models import ClaimRecord,EvidenceRef
+from RepoHarness.util import RepoError,digest
+from RepoHarness.memory.models import ClaimRecord,EvidenceRef
 from test_memory_v2_contracts import memory_app,proposal,compact
 
 
@@ -68,12 +68,12 @@ async def test_host_budget_rejection_before_provider_is_not_unknown_usage(memory
 @pytest.mark.parametrize('key,value',[('precision',2),('delimiter',';'),('timezone','UTC')],ids=['money','delimited','tz'])
 async def test_dev_near_transfer_fact_is_version_bound_and_only_next_run_visible(tmp_path,key,value):
     import json
-    from repo_code.service import RepoCode
-    from repo_code.providers import ScriptedProvider
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.providers import ScriptedProvider
+    from RepoHarness.memory.models import MemoryProfile
     from conftest import tool
     source=tmp_path/'src';source.mkdir();(source/'project.json').write_text(json.dumps({key:value}))
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',
         auto_activate_observations=True,semantic_consolidation=False))
     learn=app.new_task('Observe project configuration',source);pin=learn['data']['manifest']['knowledge_snapshot_digest']
     await tool(app,learn,'read',{'path':'project.json'})
@@ -90,8 +90,8 @@ async def test_dev_near_transfer_fact_is_version_bound_and_only_next_run_visible
 @pytest.mark.asyncio
 async def test_readonly_delegate_calls_are_in_shared_cost_ledger(memory_app):
     from conftest import tool
-    from repo_code.models import Assistant
-    from repo_code.providers import ScriptedProvider
+    from RepoHarness.models import Assistant
+    from RepoHarness.providers import ScriptedProvider
     app,run,_=memory_app
     app.broker.provider=ScriptedProvider([Assistant(text='No additional sourced findings',usage={'input_tokens':12,'output_tokens':5})])
     await tool(app,run,'delegate',{'goal':'Inspect relevant files without writing','max_turns':1})

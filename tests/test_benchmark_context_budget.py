@@ -1,21 +1,21 @@
 """Only a signed, bounded pre-dispatch grant can enlarge benchmark context."""
 import pytest
-from repo_code.benchmark import TrustedStageLoader,admit_budget,allocation
-from repo_code.models import Assistant
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError,digest
+from RepoHarness.benchmark import TrustedStageLoader,admit_budget,allocation
+from RepoHarness.models import Assistant
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError,digest
 
 
 def prepare(tmp_path,context=None,grant=True,size=110000):
     seed=tmp_path/'seed';seed.mkdir();(seed/'first.py').write_text('public = 1\n')
     seen=[]
     def handle(system,messages,tools,index):
-        from repo_code.context import estimate_tokens
+        from RepoHarness.context import estimate_tokens
         seen.append(estimate_tokens([system,messages,tools]))
         return Assistant(text='Handoff only, not acceptance.')
     provider=ScriptedProvider(handler=handle)
-    app=RepoCode(tmp_path/'host',provider,sandbox='local')
+    app=RepoHarness(tmp_path/'host',provider,sandbox='local')
     run=app.new_task('Retain the public task.',seed,conversation=True)
     args=dict(experiment_digest=digest('frozen-context-test'),session_model_calls=10,session_tool_calls=20,
         stage_model_calls=5,stage_tool_calls=10,wall_seconds=600,stage_seconds=120)

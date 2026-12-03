@@ -19,13 +19,13 @@ import time
 from evaluate_memory_v2 import provider, write
 from memory_repair_dev import BudgetAuditProvider
 from memory_task_trials import WindowedContext
-from repo_code.acceptance import freeze_contract, delivery_verified
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.memory.models import MemoryProfile
-from repo_code.models import Budget, Check, Contract, Requirement, VerificationIntent, Evidence
-from repo_code.providers import ScriptedProvider, model_configuration
-from repo_code.service import RepoHarness
-from repo_code.util import digest
+from RepoHarness.acceptance import freeze_contract, delivery_verified
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.models import Budget, Check, Contract, Requirement, VerificationIntent, Evidence
+from RepoHarness.providers import ScriptedProvider, model_configuration
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 ARMS = ['v1_on', 'v21_on', 'v1_off', 'v21_off']

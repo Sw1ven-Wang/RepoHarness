@@ -19,7 +19,7 @@ import shutil
 import sys
 from urllib.parse import urlsplit
 
-from repo_code.util import RepoError, atomic_write, digest
+from RepoHarness.util import RepoError, atomic_write, digest
 
 
 def preflight(args):
@@ -51,9 +51,9 @@ def preflight(args):
 
 
 async def execute(args, status, tasks):
-    from repo_code.evaluation import TrialRunner
-    from repo_code.providers import OpenAIProvider, AnthropicProvider
-    from repo_code.service import RepoHarness
+    from RepoHarness.evaluation import TrialRunner
+    from RepoHarness.providers import OpenAIProvider, AnthropicProvider
+    from RepoHarness.service import RepoHarness
     cls=OpenAIProvider if args.provider=='openai' else AnthropicProvider
     if args.state.exists() and any(args.state.iterdir()):
         raise RepoError('LIVE_BENCHMARK_REQUIRES_FRESH_STATE')

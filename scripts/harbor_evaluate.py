@@ -23,7 +23,7 @@ def main():
     if args.phase=='agent':
         if not args.i_understand_api_costs:p.error('Real agent requires explicit API-cost authorization')
         if not os.environ.get('DEEPSEEK_API_KEY_REPO'):p.error('DEEPSEEK_API_KEY_REPO is missing')
-        agent=AgentConfig(import_path='harbor_repo_code.agent:RepoCodeHarborAgent',model_name='deepseek/deepseek-flash',
+        agent=AgentConfig(import_path='harbor_RepoHarness.agent:RepoHarnessHarborAgent',model_name='deepseek/deepseek-flash',
             kwargs={'max_calls':30,'max_tools':150,'wall_seconds':3000,'token_limit':1200000,
                 'output_tokens':8192,'thinking':'enabled','benchmark':args.benchmark})
     elif args.phase=='regrade':
@@ -33,7 +33,7 @@ def main():
     else:agent=AgentConfig(name=args.phase)
     cfg=JobConfig(job_name=args.job_name,jobs_dir=args.jobs_dir.resolve(),
         tasks=[TaskConfig(path=args.task.resolve())],agents=[agent],n_concurrent_trials=1,
-        environment=EnvironmentConfig(import_path='harbor_repo_code.environment:DockerPhaseEnvironment'))
+        environment=EnvironmentConfig(import_path='harbor_RepoHarness.environment:DockerPhaseEnvironment'))
     args.jobs_dir.mkdir(parents=True,exist_ok=True)
     config=args.jobs_dir/(args.job_name+'.config.json')
     if config.exists() or (args.jobs_dir/args.job_name).exists():p.error('Use a fresh job name; previous attempts are retained')

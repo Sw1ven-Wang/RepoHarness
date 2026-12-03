@@ -2,10 +2,10 @@ import copy
 import json
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-from repo_code.episodes import EpisodeBuilder
-from repo_code.observation import Observer,EvolutionQueue
-from repo_code.storage import Store
-from repo_code.util import RepoError
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.observation import Observer,EvolutionQueue
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError
 from test_review_workflow import setup,tool
 
 
@@ -25,7 +25,7 @@ async def test_single_failure_stage_survives_reads_and_preserves_exact_reference
         episode=EpisodeBuilder(app.store).get(ids[0])
         assert episode['status']=='CANDIDATE' and episode['priority']=='HIGH'
         assert len(episode['support_refs'])>65 and episode['root_cause_hypotheses']==[]
-        from repo_code.evolution import EvolutionEngine
+        from RepoHarness.evolution import EvolutionEngine
         pattern=next(p for p in app.store.values('pattern') if ids[0] in p.get('episode_refs',[]))
         exact=EvolutionEngine(app,app.provider).evidence(pattern['id'])
         assert exact['evidence_mode']=='EXACT_EPISODE_REFERENCES' and len(exact['events'])>65
@@ -131,7 +131,7 @@ def test_legacy_observer_rolls_back_problem_and_cursor_atomically(tmp_path,monke
 
 
 def test_queue_owner_expiry_recovery_and_stale_worker_rejection(tmp_path,monkeypatch):
-    import repo_code.observation as observation
+    import RepoHarness.observation as observation
     clock=[100.0];monkeypatch.setattr(observation,'now',lambda:clock[0])
     store=Store(tmp_path/'state')
     a=EvolutionQueue(store);b=EvolutionQueue(store)
@@ -150,7 +150,7 @@ def test_queue_owner_expiry_recovery_and_stale_worker_rejection(tmp_path,monkeyp
 def test_exposed_source_is_denied_even_if_the_new_run_is_labelled_dev(tmp_path,role):
     app,run=setup(tmp_path)
     try:
-        from repo_code.governance import Lineage
+        from RepoHarness.governance import Lineage
         Lineage(app.store).expose(run['id'],role,'protected-family')
         app.runtime.end(run['id'],'PARTIAL','failure')
         assert EpisodeBuilder(app.store).capture_run(run['id'])==[]

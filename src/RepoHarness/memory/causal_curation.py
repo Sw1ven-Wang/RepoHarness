@@ -196,7 +196,7 @@ Use payload.draft_context.scope and task_family exactly. Natural-language trigge
                 if self.config.get('selection')=='position':
                     ids=list(records);fail=[i for i in ids if 'ENVIRONMENT_BLOCKER' in records[i]['metadata']['role'] or '"exit_code": 1' in records[i]['fields'].get('exit_status','')]
                     selected=[{'evidence_id':i,'source_digest':records[i]['metadata']['content_digest'],'roles':records[i]['metadata']['role'],
-                        'selectors':{k:__import__('repo_code.memory.evidence_pipeline',fromlist=['clipped']).clipped(v,1600) for k,v in records[i]['fields'].items()}} for i in (fail+[i for i in ids if i not in fail])[:4]]
+                        'selectors':{k:__import__('RepoHarness.memory.evidence_pipeline',fromlist=['clipped']).clipped(v,1600) for k,v in records[i]['fields'].items()}} for i in (fail+[i for i in ids if i not in fail])[:4]]
                     selection={'selection_version':'LEGACY_POSITION_REPLAY','selected_ids':[x['evidence_id'] for x in selected]}
                 # The full catalogue stays on the Host; do not replicate every log summary into the prompt.
                 prompt_meta=dict(metadata)

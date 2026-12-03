@@ -1,6 +1,6 @@
 """Structural command counts for future reports; never rewrites old results."""
-from repo_code.commands import git_inspections
-from repo_code.cost_metrics import trial_cost
+from RepoHarness.commands import git_inspections
+from RepoHarness.cost_metrics import trial_cost
 
 
 def usage_metrics(run, attempts):

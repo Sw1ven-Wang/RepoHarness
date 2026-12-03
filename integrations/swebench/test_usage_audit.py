@@ -1,9 +1,9 @@
 """Offline post-response accounting through the actual API wrapper."""
 import pytest
 from memory_ad import AuditedProvider
-from repo_code.providers import OpenAIProvider
-from repo_code.models import Assistant
-from repo_code.util import RepoError
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.models import Assistant
+from RepoHarness.util import RepoError
 from memory_ad import hash_files
 
 

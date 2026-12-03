@@ -6,10 +6,10 @@ from pathlib import Path
 import tempfile
 
 from create_capability_tasks import build
-from repo_code.models import Contract
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoHarness
-from repo_code.util import atomic_write
+from RepoHarness.models import Contract
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import atomic_write
 
 ROOT=Path(__file__).resolve().parents[1]
 

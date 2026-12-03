@@ -2,10 +2,10 @@
 import json
 from types import SimpleNamespace
 import pytest
-from repo_code.models import Assistant, ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError, ProviderNotDispatched
+from RepoHarness.models import Assistant, ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError, ProviderNotDispatched
 from write_policy import PublicTestWritePolicy
 from trace_metrics import closure_metrics
 from audited_provider import AuditedProvider
@@ -19,7 +19,7 @@ ADDITION='\nnew_case:\n  pass_str: SELECT 1\n'
 async def test_existing_yaml_rejected_before_effects_but_append_and_new_file_allowed(tmp_path):
     source=tmp_path/'source';(source/NAME).parent.mkdir(parents=True);(source/NAME).write_text(BEFORE)
     (source/'module.py').write_text('value=0\n')
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     app.broker.write_validator=PublicTestWritePolicy()
     run=app.new_task('Fix implementation, preserve tests',source,authorize_write=True)
     async def call(name,args,uid):
@@ -46,8 +46,8 @@ async def test_existing_yaml_rejected_before_effects_but_append_and_new_file_all
 
 def test_same_final_policy_can_preserve_officially_reset_public_test(tmp_path):
     from export_policy import VerifierResetPolicy
-    from repo_code.storage import Store
-    from repo_code.workspace import Workspace
+    from RepoHarness.storage import Store
+    from RepoHarness.workspace import Workspace
     store=Store(tmp_path/'store');source=tmp_path/'source';source.mkdir()
     (source/'test_old.py').write_text('old')
     ws=Workspace(source,store);baseline=ws.snapshot()
@@ -138,10 +138,10 @@ async def test_native_sdk_diff_handoff_and_token_feedback_without_network(tmp_pa
     openai=pytest.importorskip('openai')
     from openai import _base_client
     from adapter import TaskBroker
-    from repo_code.chatgpt_provider import ChatGPTPlanProvider
-    from repo_code.chatgpt_auth import RESOURCE
-    from repo_code.memory.models import MemoryProfile
-    from repo_code.models import Budget
+    from RepoHarness.chatgpt_provider import ChatGPTPlanProvider
+    from RepoHarness.chatgpt_auth import RESOURCE
+    from RepoHarness.memory.models import MemoryProfile
+    from RepoHarness.models import Budget
     wire=getattr(_base_client,'httpx2',None) or _base_client.httpx
     seen=[]
     async def handle(request):
@@ -151,7 +151,7 @@ async def test_native_sdk_diff_handoff_and_token_feedback_without_network(tmp_pa
         assert status['budget']['cumulative_tokens']['known_used']==112*(len(seen)-1)
         if len(seen)==1:
             output=[{'type':'function_call','id':'fc_diff','call_id':'diff','name':'workspace_diff',
-                     'namespace':'repo_code','arguments':'{}','status':'completed'}]
+                     'namespace':'RepoHarness','arguments':'{}','status':'completed'}]
         else:
             assert any(x.get('type')=='function_call_output' and x.get('call_id')=='diff' for x in body['input'])
             output=[{'type':'message','role':'assistant','status':'completed','content':[{'type':'output_text','text':'Ready for external evaluation; local diff inspected.'}]}]
@@ -163,7 +163,7 @@ async def test_native_sdk_diff_handoff_and_token_feedback_without_network(tmp_pa
             native=ChatGPTPlanProvider('offline-unit-model',auth=SimpleNamespace(),client=sdk,max_output_tokens=4096,reasoning_effort='medium')
             provider=AuditedProvider(native,tmp_path/'logs')
             profile=MemoryProfile(mode='lexical_only',learning_enabled=False,max_tokens=16000) if memory else None
-            app=RepoCode(tmp_path/'state',provider,'local',memory_profile=profile)
+            app=RepoHarness(tmp_path/'state',provider,'local',memory_profile=profile)
             try:
                 broker=TaskBroker(app.store,app.runtime,app.sandbox,provider)
                 app.broker=app.agent.broker=broker
@@ -183,7 +183,7 @@ async def test_process_fixture_rejection_preserves_diagnostics_without_host_effe
     source = tmp_path/'source'
     (source/NAME).parent.mkdir(parents=True)
     (source/NAME).write_text(BEFORE)
-    app = RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app = RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     app.sandbox.mode = 'swebench'
     app.broker.write_validator = PublicTestWritePolicy()
     run = app.new_task('Retain public checks',source,authorize_process=True,authorize_write=True)

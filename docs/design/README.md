@@ -6,8 +6,8 @@
 
 ## 文件导航
 
-- [`01_repo-code_Architecture_and_Business.md`](01_repo-code_Architecture_and_Business.md)：产品定位、Greenfield 验收建立、L0/L1/L2/Trusted Control 平面、业务闭环、阶段退出门禁。
-- [`02_repo-code_RSI_Technical_Design.md`](02_repo-code_RSI_Technical_Design.md)：接口契约、可信外部裁判、稳定 Broker Operation、分层 Subject 证据、知识快照、Meta-Eval 身份隔离、RSI 与完整 Release 发布。
+- [`01_RepoHarness_Architecture_and_Business.md`](01_RepoHarness_Architecture_and_Business.md)：产品定位、Greenfield 验收建立、L0/L1/L2/Trusted Control 平面、业务闭环、阶段退出门禁。
+- [`02_RepoHarness_RSI_Technical_Design.md`](02_RepoHarness_RSI_Technical_Design.md)：接口契约、可信外部裁判、稳定 Broker Operation、分层 Subject 证据、知识快照、Meta-Eval 身份隔离、RSI 与完整 Release 发布。
 - [`03_Review_Fix_Matrix.md`](03_Review_Fix_Matrix.md)：历次 Review 与本轮 `CHECK/RACE` 必需反例及故障注入矩阵。
 - [`04_Contract_Reference_Tests.py`](04_Contract_Reference_Tests.py)：第三轮 P1 最小 SQLite 事务/契约参考模型测试（**非生产实现**）。
 

@@ -1,13 +1,13 @@
 """Offline Host contracts, not evidence of real-model learning benefit."""
 import pytest
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.models import Assistant,ToolCall,Budget
-from repo_code.util import RepoError
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.models import Assistant,ToolCall,Budget
+from RepoHarness.util import RepoError
 
 
 def test_collection_cli_arguments():
-    from repo_code.cli import parser
+    from RepoHarness.cli import parser
     p=parser()
     a=p.parse_args(['session','create-collection','--scope','project:shared','--name','learning'])
     assert a.session_action=='create-collection' and a.scope=='project:shared'
@@ -28,7 +28,7 @@ async def failed_task(app,sid,workspace):
 
 @pytest.mark.asyncio
 async def test_unverified_errors_are_counted_across_tasks_after_restart(tmp_path):
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     try:
         sid=app.session_experiences().create_collection('project:shared','boundary-learning')
         active=app.releases.active()
@@ -40,7 +40,7 @@ async def test_unverified_errors_are_counted_across_tasks_after_restart(tmp_path
         assert a['distinct_tasks']==1 and a['raw_tool_error_observations']==1
         assert a['episodes']==a['stage_candidates']==[]
         app.close()
-        app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+        app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
         assert app.session_experiences().create_collection('project:shared','boundary-learning')==sid
         second=await failed_task(app,sid,workspaces[1])
         b=app.session_experiences().accumulation(sid)
@@ -54,7 +54,7 @@ async def test_unverified_errors_are_counted_across_tasks_after_restart(tmp_path
 
 @pytest.mark.asyncio
 async def test_collection_scope_isolation_and_closed_recovery(tmp_path):
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     try:
         sessions=app.session_experiences()
         sid=sessions.create_collection('project:a','learning')

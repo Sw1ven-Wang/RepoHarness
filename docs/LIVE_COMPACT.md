@@ -44,7 +44,7 @@ Resume requires the same mode and profile. Isolated benchmark trials inherit
 the selected compaction configuration.
 
 ```powershell
-python -m repo_code.cli --provider openai --model gpt-6.1-terra `
+python -m RepoHarness.cli --provider openai --model gpt-6.1-terra `
   --reasoning-effort medium --base-url $env:OPENAI_BASE_URL `
   --context-compaction live-experimental run ...
 ```

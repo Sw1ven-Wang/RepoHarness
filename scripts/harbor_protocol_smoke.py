@@ -6,7 +6,7 @@ import os
 import secrets
 from pathlib import Path
 
-from repo_code.providers import OpenAIProvider
+from RepoHarness.providers import OpenAIProvider
 
 
 async def run(report):

@@ -3,13 +3,13 @@ import argparse
 import json
 import sqlite3
 from pathlib import Path
-from repo_code.storage import Store
-from repo_code.maintenance import Maintenance, restore_backup
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.service import MemoryService
-from repo_code.providers import ScriptedProvider
-from repo_code.runtime import Runtime
-from repo_code.util import digest, atomic_write,RepoError
+from RepoHarness.storage import Store
+from RepoHarness.maintenance import Maintenance, restore_backup
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.service import MemoryService
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.runtime import Runtime
+from RepoHarness.util import digest, atomic_write,RepoError
 
 
 class ReadOnlySource(Store):

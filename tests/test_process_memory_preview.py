@@ -1,15 +1,15 @@
 """A pressure preview must expose tool data, including failing stderr tails."""
 import json
 import pytest
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.memory.models import MemoryProfile
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.memory.models import MemoryProfile
 
 
 @pytest.mark.asyncio
 async def test_tiny_process_preview_keeps_stdout_and_stderr_evidence(tmp_path):
     source=tmp_path/'input';source.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',max_tokens=8000,reserve_tokens=4096,safety_tokens=500,evidence_tokens=128,learning_enabled=False))
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',max_tokens=8000,reserve_tokens=4096,safety_tokens=500,evidence_tokens=128,learning_enabled=False))
     run=app.new_task('Investigate failing tests',source)
     raw=json.dumps({'cancelled':False,'environment_digest':'sha256:'+'e'*64,'elapsed':1,'exit_code':1,'is_error':True,
                     'stdout':'COLLECTED_TWO\n'+'details\n'*1000+'STDOUT_END',

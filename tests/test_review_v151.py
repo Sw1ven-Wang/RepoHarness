@@ -10,24 +10,24 @@ from types import SimpleNamespace
 
 import pytest
 
-from repo_code.acceptance import freeze_contract
-from repo_code.delivery import Delivery
-from repo_code.governance import HoldoutVault
-from repo_code.mcp import MCPClient
-from repo_code.meta import MetaEvaluator
-from repo_code.models import Check, Contract, Requirement, ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import Faults, RepoError
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.delivery import Delivery
+from RepoHarness.governance import HoldoutVault
+from RepoHarness.mcp import MCPClient
+from RepoHarness.meta import MetaEvaluator
+from RepoHarness.models import Check, Contract, Requirement, ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import Faults, RepoError
 from conftest import new_run, tool
-from repo_code.demo import optimizer_fixture
+from RepoHarness.demo import optimizer_fixture
 from test_meta_nested import problem
 
 
 @pytest.fixture
 def portable(tmp_path):
     """Real Broker/Store/Workspace; no claim of OS isolation."""
-    return RepoCode(tmp_path / 'portable-state', ScriptedProvider(), sandbox='local')
+    return RepoHarness(tmp_path / 'portable-state', ScriptedProvider(), sandbox='local')
 
 
 def human_contract(**kwargs):
@@ -147,7 +147,7 @@ async def test_f6_successor_integrates_into_original_directory(portable, source)
     _, receipt = await tool(app, successor, 'create', {'path': 'new.txt', 'content': 'delivered'})
     assert receipt['status'] == 'SUCCEEDED'
     intent = app.runtime.prepare(successor['id'])
-    from repo_code.util import digest
+    from RepoHarness.util import digest
     app.store.put('human_acceptance', digest([successor['id'], 'review', intent.source_digest]),
                   {'approved': True, 'contract': intent.contract_digest})
     decision = await app.grader.evaluate(intent, c)

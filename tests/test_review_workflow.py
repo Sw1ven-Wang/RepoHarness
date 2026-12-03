@@ -2,21 +2,21 @@
 import json
 from copy import deepcopy
 import pytest
-from repo_code.models import Assistant, Budget, ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.memory.models import MemoryProfile
-from repo_code.context import groups
-from repo_code.progress import runtime_feedback
-from repo_code.task_progress import TaskProgress
-from repo_code.history_archive import folded_archive
-from repo_code.commands import git_inspections, no_match
+from RepoHarness.models import Assistant, Budget, ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.context import groups
+from RepoHarness.progress import runtime_feedback
+from RepoHarness.task_progress import TaskProgress
+from RepoHarness.history_archive import folded_archive
+from RepoHarness.commands import git_inspections, no_match
 
 
 def setup(tmp_path, memory=False, provider=None):
     source=tmp_path/'source';source.mkdir();(source/'a.py').write_text('value=0\n'*120)
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False,max_tokens=16000) if memory else None
-    app=RepoCode(tmp_path/'state',provider or ScriptedProvider([{'text':'Ready'}]),'local',memory_profile=profile)
+    app=RepoHarness(tmp_path/'state',provider or ScriptedProvider([{'text':'Ready'}]),'local',memory_profile=profile)
     run=app.new_task('Implement then check the current request',source,authorize_write=True,authorize_process=True,
                      budget=Budget(model_calls=40,tool_calls=100,child_calls=0))
     async def process(rid,folder,argv,stdin,timeout,*args,**kwargs):

@@ -1,5 +1,5 @@
 import pytest
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 from test_session_experience import prepared,route
 
 @pytest.mark.asyncio
@@ -11,9 +11,9 @@ async def test_project_reuse_new_run_restart_quota_and_revocation(tmp_path):
         grant=s.admit(project,result['contract_ref'],result['candidate'])
         r=app.new_task('Inspect transformation metadata',tmp_path/'followup',session_id=project,task_family=d['task_family'])
         assert route(flow,r,d)['guidance'][0]['authority']=='PROJECT_CONDITIONAL_ADVISORY'
-        from repo_code.service import RepoCode
-        from repo_code.providers import ScriptedProvider
-        reopened=RepoCode(app.store.root,ScriptedProvider(),sandbox='local')
+        from RepoHarness.service import RepoHarness
+        from RepoHarness.providers import ScriptedProvider
+        reopened=RepoHarness(app.store.root,ScriptedProvider(),sandbox='local')
         try:
             assert reopened.session_experiences().entries(r['id'])
             r2=reopened.new_task('Inspect',tmp_path/'followup',session_id=project,task_family=d['task_family'])

@@ -1,10 +1,10 @@
 import concurrent.futures
 import pytest
 
-from repo_code.context import groups
-from repo_code.live_compact import LiveCompactProfile,plan_cut
-from repo_code.live_compact_state import LiveProjection
-from repo_code.util import Faults,RepoError
+from RepoHarness.context import groups
+from RepoHarness.live_compact import LiveCompactProfile,plan_cut
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.util import Faults,RepoError
 from live_compact_helpers import history,source_hashes,low_profile
 
 

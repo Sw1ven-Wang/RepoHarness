@@ -1,6 +1,6 @@
 {
-  "image": "repo-code-memory-worker@sha256:576da2afdcd8b770a0c87f24261b3dac603aa8d5d43cecf9c6620110420f467a",
-  "models_path": "E:\\Coding\\Project_Data\\python_data\\agent\\repoCode\\memory-models-v2",
+  "image": "repoharness-memory-worker@sha256:576da2afdcd8b770a0c87f24261b3dac603aa8d5d43cecf9c6620110420f467a",
+  "models_path": "E:\\Coding\\Project_Data\\python_data\\agent\\RepoHarness\\memory-models-v2",
   "models": {
     "embedding": {
       "model": "intfloat/multilingual-e5-small",

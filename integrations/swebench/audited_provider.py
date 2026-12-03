@@ -9,8 +9,8 @@ import json
 import time
 import uuid
 from pathlib import Path
-from repo_code.memory.budget import ContextBudgetCoordinator
-from repo_code.util import ProviderNotDispatched, RepoError, atomic_write, canonical, digest
+from RepoHarness.memory.budget import ContextBudgetCoordinator
+from RepoHarness.util import ProviderNotDispatched, RepoError, atomic_write, canonical, digest
 
 
 class AuditedProvider:

@@ -1,6 +1,6 @@
-# repo-code 1.5.1
+# RepoHarness 1.5.1
 
-可选模型后端：`--provider chatgpt-plan / deepseek / openai / anthropic / scripted`。ChatGPT 订阅仅接模型推理，保留 repo-code 的工具、Memory 与执行循环；需要独立浏览器授权。[配置与 E 盘运行示例](../../docs/CHATGPT_PROVIDER.md)。
+可选模型后端：`--provider chatgpt-plan / deepseek / openai / anthropic / scripted`。ChatGPT 订阅仅接模型推理，保留 RepoHarness 的工具、Memory 与执行循环；需要独立浏览器授权。[配置与 E 盘运行示例](../../docs/CHATGPT_PROVIDER.md)。
 
 Memory v2 实验性迭代已加入显式配置入口，默认保持原路径。[使用与迁移](../../docs/MEMORY_V2.md) · [本轮验证与灰度裁决](../OPEN_SOURCE_STATUS.md)。
 
@@ -58,7 +58,7 @@ L2：冻结优化器 → L1 候选搜索 → L0 实际试跑 → 隐藏评分 �
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[models,dev]'
-repo-code --help
+RepoHarness --help
 ```
 
 离线协议演示只需核心依赖：`python -m pip install -e .`。真实模型适配器在安装 `models` 额外依赖后可用。
@@ -68,7 +68,7 @@ repo-code --help
 以下命令适用于上述 Linux 独立测试环境：
 
 ```bash
-repo-code --state-root /tmp/repo-code-state --sandbox native doctor
+RepoHarness --state-root /tmp/RepoHarness-state --sandbox native doctor
 ```
 
 Doctor 实际启动一个受限进程，检查低权限身份及网络限制。它还显示 SDK 是否安装，**不伪装为真实模型连通性检查**。首次运行会构建只读 Python 运行时；状态目录不能位于执行项目目录内部。
@@ -76,10 +76,10 @@ Doctor 实际启动一个受限进程，检查低权限身份及网络限制。�
 ### 2. 无 API Key 的实际文件/进程演示
 
 ```bash
-mkdir -p /tmp/repo-code-answer
-repo-code --state-root /tmp/repo-code-state --sandbox native \
+mkdir -p /tmp/RepoHarness-answer
+RepoHarness --state-root /tmp/RepoHarness-state --sandbox native \
   --provider scripted --script examples/answer.script.json \
-  run --workspace /tmp/repo-code-answer \
+  run --workspace /tmp/RepoHarness-answer \
   --goal '创建 main.py，提供 answer()，返回 42；并验证。' \
   --contract examples/answer.contract.json --allow-write --allow-process
 ```
@@ -87,11 +87,11 @@ repo-code --state-root /tmp/repo-code-state --sandbox native \
 输出包含 `run_id`、工作副本路径、预算及实际交付记录。原始目录保持不变。`scripted` 是显式测试替身：它证明协议和执行链联通，不证明真实模型编码水平。
 
 ```bash
-repo-code --state-root /tmp/repo-code-state --sandbox native report RUN_ID
-repo-code --state-root /tmp/repo-code-state --sandbox native diff RUN_ID
-repo-code --state-root /tmp/repo-code-state --sandbox native export RUN_ID /tmp/repo-code-export
+RepoHarness --state-root /tmp/RepoHarness-state --sandbox native report RUN_ID
+RepoHarness --state-root /tmp/RepoHarness-state --sandbox native diff RUN_ID
+RepoHarness --state-root /tmp/RepoHarness-state --sandbox native export RUN_ID /tmp/RepoHarness-export
 # 只有原目录仍与创建任务时一致，才允许显式合入；否则拒绝覆盖用户的新修改。
-repo-code --state-root /tmp/repo-code-state --sandbox native integrate RUN_ID --confirm
+RepoHarness --state-root /tmp/RepoHarness-state --sandbox native integrate RUN_ID --confirm
 ```
 
 ### 3. 真实模型
@@ -100,7 +100,7 @@ repo-code --state-root /tmp/repo-code-state --sandbox native integrate RUN_ID --
 
 ```bash
 export OPENAI_API_KEY='在自己的终端设置真实密钥'
-repo-code --state-root "$HOME/.repo-code" --sandbox docker \
+RepoHarness --state-root "$HOME/.RepoHarness" --sandbox docker \
   --image 'YOUR_PREBUILT_IMAGE@sha256:YOUR_ACTUAL_64_HEX_DIGEST' \
   --provider openai --model 'YOUR_AVAILABLE_MODEL_ID' \
   run --workspace /absolute/path/to/project \
@@ -127,13 +127,13 @@ repo-code --state-root "$HOME/.repo-code" --sandbox docker \
 ### 4. 空项目验收建立
 
 ```bash
-repo-code --provider openai --model YOUR_MODEL contract draft \
+RepoHarness --provider openai --model YOUR_MODEL contract draft \
   --goal '实现一个异步下载 CLI，支持超时与失败退出码' \
   --output /outside-project/contract.draft.json
 # 操作者检查需求、外部接口、期望结果与覆盖矩阵后，才冻结：
-repo-code contract freeze /outside-project/contract.draft.json \
+RepoHarness contract freeze /outside-project/contract.draft.json \
   --reviewer local-operator --output /outside-project/contract.json
-repo-code contract validate /outside-project/contract.json
+RepoHarness contract validate /outside-project/contract.json
 ```
 
 `draft` 只是草案生成，不会自动批准。没有冻结契约可以开展探索性任务，但不能输出 `VERIFIED`。验收作者与实现调用分开；同一个模型生成的测试并不天然正确，必须审阅。
@@ -143,18 +143,18 @@ repo-code contract validate /outside-project/contract.json
 运行中的 CLI 会打开私有、鉴权的 loopback 控制入口。另一个 CLI 可向真正持有进程的 Host 发出取消，而不是猜测 PID：
 
 ```bash
-repo-code --state-root STATE --sandbox native control RUN_ID cancel
-repo-code --state-root STATE --sandbox native control RUN_ID pause
-repo-code --state-root STATE --sandbox native control RUN_ID steer \
+RepoHarness --state-root STATE --sandbox native control RUN_ID cancel
+RepoHarness --state-root STATE --sandbox native control RUN_ID pause
+RepoHarness --state-root STATE --sandbox native control RUN_ID steer \
   --text '优先运行相关测试' --classification execution_only
 ```
 
 新增/取消需求或更改验收范围，使用 `contract_change`，审阅新契约后创建 successor Run：
 
 ```bash
-repo-code --state-root STATE --sandbox native control RUN_ID steer \
+RepoHarness --state-root STATE --sandbox native control RUN_ID steer \
   --text '增加权限检查' --classification contract_change
-repo-code --state-root STATE --sandbox native successor RUN_ID \
+RepoHarness --state-root STATE --sandbox native successor RUN_ID \
   --goal '实现新需求' --contract NEW_FROZEN_CONTRACT.json
 ```
 
@@ -163,10 +163,10 @@ Steering 接纳先于成功提交时，旧决定失效；成功提交先发生�
 工具待审批会返回 `WAITING_APPROVAL`，可查 `operation`、明确批准或拒绝，再用相同模型配置 `resume`。移动/删除/MCP 调用默认逐次审批；`--allow-process` 授权的是隔离任务副本内的命令，不是宿主机 Shell。
 
 ```bash
-repo-code --state-root STATE --sandbox native approve OPERATION_KEY
-repo-code --state-root STATE --sandbox native --provider openai --model ORIGINAL_MODEL resume RUN_ID
-repo-code --state-root STATE --sandbox native recover RUN_ID
-repo-code --state-root STATE --sandbox native operation OPERATION_KEY --reconcile
+RepoHarness --state-root STATE --sandbox native approve OPERATION_KEY
+RepoHarness --state-root STATE --sandbox native --provider openai --model ORIGINAL_MODEL resume RUN_ID
+RepoHarness --state-root STATE --sandbox native recover RUN_ID
+RepoHarness --state-root STATE --sandbox native operation OPERATION_KEY --reconcile
 ```
 
 重启后的未知进程/外部副作用不会盲目重放。文件操作可依据 Journal 前后状态对账；缺少进程归属证明时保持阻断。不要手工删除状态来“恢复”。
@@ -183,11 +183,11 @@ repo-code --state-root STATE --sandbox native operation OPERATION_KEY --reconcil
 - MCP 为隔离的 **2025-06-18/2025-03-26 legacy stdio** 子集；不宣称当前全部 MCP 扩展兼容。原生后端已实测；远程 HTTP MCP 和 Docker stdio 适配未实现，连接时明确拒绝而非裸跑。
 
 ```bash
-repo-code --state-root STATE knowledge draft --kind memory --title '项目约定' \
+RepoHarness --state-root STATE knowledge draft --kind memory --title '项目约定' \
   --file notes.md --workspace /absolute/project --source user-confirmation
-repo-code --state-root STATE knowledge approve KNOWLEDGE_ID --reviewer operator
-repo-code --state-root STATE skill import path/to/SKILL.md --workspace /absolute/project
-repo-code --state-root STATE skill export KNOWLEDGE_ID exported/SKILL.md
+RepoHarness --state-root STATE knowledge approve KNOWLEDGE_ID --reviewer operator
+RepoHarness --state-root STATE skill import path/to/SKILL.md --workspace /absolute/project
+RepoHarness --state-root STATE skill export KNOWLEDGE_ID exported/SKILL.md
 ```
 
 MCP 示例见 `examples/mcp/`，配置由操作者提供，工具仍经 Broker 审批。
@@ -195,11 +195,11 @@ MCP 示例见 `examples/mcp/`，配置由操作者提供，工具仍经 Broker �
 ## L1：问题驱动定向进化
 
 ```bash
-repo-code --state-root STATE observe
-repo-code --state-root STATE problems
-repo-code --state-root STATE --provider openai --model YOUR_MODEL evolve diagnose PATTERN_ID
-repo-code --state-root STATE suite-register dev.json --role dev --name dev-001
-repo-code --state-root STATE --provider openai --model YOUR_MODEL \
+RepoHarness --state-root STATE observe
+RepoHarness --state-root STATE problems
+RepoHarness --state-root STATE --provider openai --model YOUR_MODEL evolve diagnose PATTERN_ID
+RepoHarness --state-root STATE suite-register dev.json --role dev --name dev-001
+RepoHarness --state-root STATE --provider openai --model YOUR_MODEL \
   evolve search PATTERN_ID --dev DEV_COHORT --max-candidates 3
 ```
 
@@ -210,11 +210,11 @@ repo-code --state-root STATE --provider openai --model YOUR_MODEL \
 注册独立 promotion、final cohort 后：
 
 ```bash
-repo-code --state-root STATE --provider openai --model YOUR_MODEL evolve qualify CANDIDATE \
+RepoHarness --state-root STATE --provider openai --model YOUR_MODEL evolve qualify CANDIDATE \
   --dev DEV_COHORT --promotion PROMOTION_COHORT --final FINAL_COHORT
-repo-code --state-root STATE evolve audit CANDIDATE
-repo-code --state-root STATE evolve approve CANDIDATE --reviewer operator
-repo-code --state-root STATE evolve activate CANDIDATE
+RepoHarness --state-root STATE evolve audit CANDIDATE
+RepoHarness --state-root STATE evolve approve CANDIDATE --reviewer operator
+RepoHarness --state-root STATE evolve activate CANDIDATE
 ```
 
 隐藏信息曝光沿候选/知识/优化器血缘传播；同题改名不能恢复独立性。G4b 最终评测失败会阻止发布。发布以整份 ReleaseManifest 做 CAS，拒绝未共同评测的组件拼接。候选活动和历史档案分离，`evolve retire` 不会删除被引用的恢复证据。
@@ -228,7 +228,7 @@ repo-code --state-root STATE evolve activate CANDIDATE
 L2 可以生成 `l1_optimizer / l2_optimizer` 的配置或受限算法。Builder 不取得隐藏题库；被测实例只取得本题允许公开的 Failure Pattern、DEV 证据与预算。自修改默认关闭，启用也不能绕过门禁：
 
 ```bash
-repo-code --state-root STATE evolve enable-meta --reviewer operator --acknowledge-research-risk
+RepoHarness --state-root STATE evolve enable-meta --reviewer operator --acknowledge-research-risk
 ```
 
 本版验证的是嵌套流程、权限和预算契约；**没有通过真实模型实验证明元优化器变得更聪明**。
@@ -244,13 +244,13 @@ repo-code --state-root STATE evolve enable-meta --reviewer operator --acknowledg
 ```bash
 # 只检查环境，不访问模型服务
 python scripts/live_benchmark.py --provider openai --model YOUR_MODEL \
-  --sandbox native --state /tmp/repo-code-live-fresh \
-  --report /tmp/repo-code-live-report.json --preflight-only
+  --sandbox native --state /tmp/RepoHarness-live-fresh \
+  --report /tmp/RepoHarness-live-report.json --preflight-only
 
 # 明确同意费用之后才真正执行；先在 Host 环境配置 OPENAI_API_KEY
 python scripts/live_benchmark.py --provider openai --model YOUR_MODEL \
-  --sandbox native --state /tmp/repo-code-live-fresh \
-  --report /tmp/repo-code-live-report.json --i-understand-api-costs
+  --sandbox native --state /tmp/RepoHarness-live-fresh \
+  --report /tmp/RepoHarness-live-report.json --i-understand-api-costs
 ```
 
 Anthropic 使用 `--provider anthropic` 与对应环境变量。Docker 还需 `--image repository@sha256:...` 和已配置引擎。
@@ -259,8 +259,8 @@ Anthropic 使用 `--provider anthropic` 与对应环境变量。Docker 还需 `-
 ## 一键离线闭环
 
 ```bash
-repo-code --state-root /tmp/repo-code-demo-only --sandbox native demo \
-  --output /tmp/repo-code-demo-output
+RepoHarness --state-root /tmp/RepoHarness-demo-only --sandbox native demo \
+  --output /tmp/RepoHarness-demo-output
 ```
 
 演示执行实际文件与隔离程序、外部裁判、L1 候选搜索和完整发布 CAS。它使用有意设计缺陷的 ScriptedProvider，因此结果标为 `INTEGRATION_ONLY`。只在新演示状态目录显式允许该类证据激活；正常状态禁止将演示成绩当成生产提升依据。演示完成后会输出生成的程序和 JSON 报告。
@@ -280,7 +280,7 @@ python tests/design_reference.py
 ## 目录
 
 ```text
-src/repo_code/    可信运行时、工具、隔离、验收、知识、L1/L2、CLI/SDK
+src/RepoHarness/    可信运行时、工具、隔离、验收、知识、L1/L2、CLI/SDK
 examples/         契约、脚本模型、MCP 服务及 SDK 示例
 scripts/          验证、构建和显式付费 live smoke
 tests/          实现测试 + 独立设计参考模型

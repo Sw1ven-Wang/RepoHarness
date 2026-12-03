@@ -1,9 +1,9 @@
 """Versioned verification priority and nonempty, bounded summary observations."""
 import json
 import pytest
-from repo_code.models import Assistant
-from repo_code.providers import ScriptedProvider
-from repo_code.context import groups
+from RepoHarness.models import Assistant
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.context import groups
 from test_review_workflow import setup,tool
 
 

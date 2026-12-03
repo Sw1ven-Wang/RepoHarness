@@ -2,7 +2,7 @@ import json
 import pytest
 from controller import summarize,require_calibration
 from upgrade_pack import upgrade
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 
 def test_handoff_is_not_acceptance_and_unreached_is_not_zero():

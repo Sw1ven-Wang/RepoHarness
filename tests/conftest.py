@@ -2,12 +2,12 @@ import os
 import sys
 from pathlib import Path
 import pytest
-from repo_code.models import Contract,Requirement,Check,Budget,ToolCall
-from repo_code.acceptance import freeze_contract
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.storage import Store
-from repo_code.sandbox import Sandbox
+from RepoHarness.models import Contract,Requirement,Check,Budget,ToolCall
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.storage import Store
+from RepoHarness.sandbox import Sandbox
 
 @pytest.fixture(scope='session')
 def sandbox_kit(tmp_path_factory):
@@ -15,14 +15,14 @@ def sandbox_kit(tmp_path_factory):
         pytest.skip('Native isolation requires Linux root; no diagnostic-mode fallback')
     root=tmp_path_factory.mktemp('shared-kit')
     sandbox=Sandbox(Store(root/'state'),'native')
-    existing=os.getenv('REPO_CODE_TEST_KIT')
+    existing=os.getenv('REPOHARNESS_TEST_KIT')
     if existing and (Path(existing)/'READY').is_file():sandbox.kit=Path(existing)
     else:sandbox.prepare()
     return sandbox.kit
 
 @pytest.fixture
 def app(tmp_path,sandbox_kit):
-    x=RepoCode(tmp_path/'state',ScriptedProvider(),'native');x.sandbox.kit=sandbox_kit
+    x=RepoHarness(tmp_path/'state',ScriptedProvider(),'native');x.sandbox.kit=sandbox_kit
     yield x
     for row in x.store.values('lease'):
         if row['state']!='STOPPED':x.sandbox.stop_run(row['run_id'])
@@ -46,7 +46,7 @@ def new_run(app,source,contract=None,content='def answer():\n    return 42\n',**
     return app.new_task('Implement answer according to the contract',source,contract,kwargs.pop('budget',Budget(model_calls=10,wall_seconds=120)),True,True,**kwargs)
 
 async def tool(app,run,name,args,turn='turn',call_id=None):
-    from repo_code.util import uid
+    from RepoHarness.util import uid
     c=ToolCall(id=call_id or uid('call-'),name=name,arguments=args)
     req=app.broker.register_call(run['id'],turn,c)
     return req,await app.broker.submit(req)

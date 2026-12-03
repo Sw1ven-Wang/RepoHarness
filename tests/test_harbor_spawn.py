@@ -3,12 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from harbor_repo_code.bridge import PROCESS,HarborSandbox,tarfile
-from repo_code.storage import Store
-from repo_code.util import RepoError,digest
+from harbor_RepoHarness.bridge import PROCESS,HarborSandbox,tarfile
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError,digest
 
 def test_missing_executable_returns_a_completed_failure(tmp_path):
-    payload={'argv':['repo-code-nonexistent-executable-fixture'],'root':str(tmp_path),'stdin':'','timeout':5}
+    payload={'argv':['RepoHarness-nonexistent-executable-fixture'],'root':str(tmp_path),'stdin':'','timeout':5}
     p=subprocess.run([sys.executable,'-I','-c',PROCESS,json.dumps(payload)],capture_output=True,text=True,timeout=10)
     assert p.returncode==0,p.stderr
     result=json.loads(p.stdout)

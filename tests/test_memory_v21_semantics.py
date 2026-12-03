@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 import pytest
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 from test_memory_v2_contracts import memory_app,record,compact,state
 
 
@@ -110,7 +110,7 @@ async def test_long_closed_trace_uses_bounded_exact_tool_excerpts(memory_app):
 @pytest.mark.asyncio
 async def test_large_version_maps_reclaim_optional_semantic_metadata_without_sources(memory_app):
     from types import SimpleNamespace
-    from repo_code.providers import OpenAIProvider
+    from RepoHarness.providers import OpenAIProvider
     app,run,_=memory_app
     p=app.memory.compactor.provider
     p.model='deepseek-flash';p.base_url='https://api.deepseek.com';p.max_tokens=4096

@@ -1,7 +1,7 @@
 import json
 import pytest
-from repo_code.qualification_catalog import QualificationCatalog
-from repo_code.util import RepoError
+from RepoHarness.qualification_catalog import QualificationCatalog
+from RepoHarness.util import RepoError
 
 
 def setup_catalog(extra=(), rules=None):
@@ -54,7 +54,7 @@ def test_ambiguous_mechanism_never_yields_nomination():
 
 
 def test_same_contract_different_failure_or_stale_witness_does_not_route():
-    from repo_code.util import digest
+    from RepoHarness.util import digest
     ref=digest({'probe':'single item, excess capacity and capacity-zero boundary'})
     rule={'path':'p','equals':{'uses':1},'observation':ref,'mechanism':'repeat'}
     rows=[dict(id=k,role=r,files={'p':'{"uses":1}','implementation':k}) for k,r in

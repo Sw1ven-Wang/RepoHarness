@@ -1,7 +1,7 @@
 import pytest
 
-from repo_code.commands import probe_assertion_argv
-from repo_code.providers import ScriptedProvider
+from RepoHarness.commands import probe_assertion_argv
+from RepoHarness.providers import ScriptedProvider
 from test_candidate_review import action
 from test_review_workflow import setup, tool
 

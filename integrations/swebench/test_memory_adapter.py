@@ -3,15 +3,15 @@ from pathlib import Path
 import uuid
 import pytest
 from adapter import App,Environment
-from repo_code.models import Budget
-from repo_code.providers import ScriptedProvider
-from repo_code.memory.models import MemoryProfile
+from RepoHarness.models import Budget
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.memory.models import MemoryProfile
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('arm',['A','D'])
 async def test_memory_arm_runs_process_and_exports_in_independent_state(tmp_path,arm):
-    env=Environment('repo-code-harbor-controller:2026-10-31','rc-memory-fixture-'+uuid.uuid4().hex[:10],activate=False)
+    env=Environment('repoharness-harbor-controller:2026-10-31','rc-memory-fixture-'+uuid.uuid4().hex[:10],activate=False)
     app=None
     try:
         r=await env.exec("python -c \"from pathlib import Path;Path('/testbed/code.py').write_text('before\\n')\"")

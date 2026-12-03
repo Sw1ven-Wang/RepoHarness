@@ -2,9 +2,9 @@
 import copy
 import json
 import pytest
-from repo_code.capabilities import CapabilityRouter
-from repo_code.capability_binding import bind, validate_template
-from repo_code.util import RepoError, digest
+from RepoHarness.capabilities import CapabilityRouter
+from RepoHarness.capability_binding import bind, validate_template
+from RepoHarness.util import RepoError, digest
 from test_elp_experience import initial, learn, approved_fixture
 from test_review_workflow import tool
 
@@ -16,9 +16,9 @@ async def prepared(tmp_path, slots=None, rules=None, app=None):
     if app is None:
         app, run, owner = await initial(tmp_path)
     else:
-        from repo_code.memory.repository import MemoryRepository
-        from repo_code.memory.consolidation import Consolidator
-        from repo_code.memory.models import MemoryProfile
+        from RepoHarness.memory.repository import MemoryRepository
+        from RepoHarness.memory.consolidation import Consolidator
+        from RepoHarness.memory.models import MemoryProfile
         source=tmp_path/'source';source.mkdir();(source/'a.py').write_text('value=0\n')
         run=app.new_task('Preserve reconstruction state',source,authorize_write=True,authorize_process=True)
         owner=Consolidator(MemoryRepository(app.store),app.runtime,MemoryProfile(mode='lexical_only'))
@@ -76,11 +76,11 @@ async def test_native_edit_and_real_command_across_layouts(tmp_path,implementati
     selected=None
     if sandbox_mode=='docker':
         import os
-        from repo_code.service import RepoCode
-        from repo_code.providers import ScriptedProvider
-        image=os.getenv('REPO_CODE_DOCKER_IMAGE')
+        from RepoHarness.service import RepoHarness
+        from RepoHarness.providers import ScriptedProvider
+        image=os.getenv('REPOHARNESS_DOCKER_IMAGE')
         if not image:pytest.skip('Explicit pinned Docker image required')
-        selected=RepoCode(tmp_path/'state',ScriptedProvider(),'docker',image=image)
+        selected=RepoHarness(tmp_path/'state',ScriptedProvider(),'docker',image=image)
     app,run,router,route=await prepared(tmp_path,slots,rules,selected)
     try:
         if 'run' in app.sandbox.__dict__:del app.sandbox.run # Actual subprocess, no mocked result.
@@ -184,9 +184,9 @@ async def test_portable_promotion_materializes_abstract_contract(tmp_path):
         assert contract['binding_slots'] == SLOTS and contract['step_rules'] == RULES
         assert 'main.py' not in json.dumps(contract)
         assert not result['published']
-        from repo_code.memory.repository import MemoryRepository
-        from repo_code.memory.consolidation import Consolidator
-        from repo_code.memory.models import MemoryProfile
+        from RepoHarness.memory.repository import MemoryRepository
+        from RepoHarness.memory.consolidation import Consolidator
+        from RepoHarness.memory.models import MemoryProfile
         owner=Consolidator(MemoryRepository(app.store),app.runtime,MemoryProfile(mode='lexical_only'))
         altered=copy.deepcopy(SLOTS);altered['implementation']['purpose']='A different purpose was not approved by the independent reviewer.'
         bad_ref,_=CapabilityRouter(owner).contract(contract['skill_id'],contract['revision'],
@@ -214,11 +214,11 @@ async def test_portable_prose_cannot_retain_support_filename(tmp_path):
 
 @pytest.mark.asyncio
 async def test_binding_atomic_recovery_restart_and_control_invalidation(tmp_path,monkeypatch):
-    from repo_code.service import RepoCode
-    from repo_code.providers import ScriptedProvider
-    from repo_code.memory.repository import MemoryRepository
-    from repo_code.memory.consolidation import Consolidator
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.providers import ScriptedProvider
+    from RepoHarness.memory.repository import MemoryRepository
+    from RepoHarness.memory.consolidation import Consolidator
+    from RepoHarness.memory.models import MemoryProfile
     app,run,router,route=await prepared(tmp_path)
     root=app.store.root
     try:
@@ -236,7 +236,7 @@ async def test_binding_atomic_recovery_restart_and_control_invalidation(tmp_path
         bound=bind(router,run['id'],**request)
         await tool(app,run,'read',{'path':'a.py'},'action')
         app.close()
-        app=RepoCode(root,ScriptedProvider(),'local')
+        app=RepoHarness(root,ScriptedProvider(),'local')
         owner=Consolidator(MemoryRepository(app.store),app.runtime,MemoryProfile(mode='lexical_only'))
         router=CapabilityRouter(owner)
         _,receipt=router.receipt(run['id'],request['contract_ref'],route_id=route['id'])

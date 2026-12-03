@@ -22,7 +22,7 @@ class Consolidator:
     async def curate_episode(self, episode_id, provider):
         """Unified stage-experience entry; all outputs remain scoped candidates."""
         from .curation import EpisodeCuration
-        episode=__import__('repo_code.episodes',fromlist=['EpisodeBuilder']).EpisodeBuilder(self.repo.store).get(episode_id)
+        episode=__import__('RepoHarness.episodes',fromlist=['EpisodeBuilder']).EpisodeBuilder(self.repo.store).get(episode_id)
         if episode.get('selection_version')=='episode-v2':
             from .causal_curation import CausalCuration
             report=await CausalCuration(self).run(episode_id,provider)

@@ -2,19 +2,19 @@
 import copy,json
 import pytest
 from pydantic import ValidationError
-from repo_code.capabilities import CapabilityRouter,DraftRuntimeCapabilityContract
-from repo_code.memory.causal_curation import ProcedureDraft
-from repo_code.memory.models import ClaimRecord
-from repo_code.memory.evidence_pipeline import EvidencePipeline
-from repo_code.memory.experience import ExperienceConsolidation
-from repo_code.util import RepoError,digest
+from RepoHarness.capabilities import CapabilityRouter,DraftRuntimeCapabilityContract
+from RepoHarness.memory.causal_curation import ProcedureDraft
+from RepoHarness.memory.models import ClaimRecord
+from RepoHarness.memory.evidence_pipeline import EvidencePipeline
+from RepoHarness.memory.experience import ExperienceConsolidation
+from RepoHarness.util import RepoError,digest
 from test_curator_evidence_pipeline import prepared,provider,procedure,observe,emit
 from test_elp_experience import approved_fixture
 from test_review_workflow import setup
-from repo_code.episodes import EpisodeBuilder
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.models import MemoryProfile
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.models import MemoryProfile
 
 def draft(payload):
     p=procedure(payload)

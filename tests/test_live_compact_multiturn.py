@@ -2,15 +2,15 @@
 import json
 import pytest
 
-from repo_code.benchmark import TrustedStageLoader,admit_budget
-from repo_code.context import ContextEngine,groups
-from repo_code.live_compact_state import LiveProjection
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.working_state import History
-from repo_code.models import ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import canonical,digest
+from RepoHarness.benchmark import TrustedStageLoader,admit_budget
+from RepoHarness.context import ContextEngine,groups
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.working_state import History
+from RepoHarness.models import ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import canonical,digest
 from live_compact_helpers import source_hashes
 
 
@@ -18,7 +18,7 @@ from live_compact_helpers import source_hashes
 async def test_completed_user_turns_cut_without_rewriting_users_or_checkpoint(tmp_path,turns,record_property):
     seed=tmp_path/'seed';seed.mkdir()
     provider=ScriptedProvider()
-    app=RepoCode(tmp_path/'host',provider,sandbox='local',context_compaction='live-experimental')
+    app=RepoHarness(tmp_path/'host',provider,sandbox='local',context_compaction='live-experimental')
     first='真实用户轮次 0：保留 Unicode Ω 和精确次序。'
     run=app.new_task(first,seed,conversation=True)
     rid=run['id'];loader=TrustedStageLoader(app.runtime)
@@ -48,7 +48,7 @@ async def test_completed_user_turns_cut_without_rewriting_users_or_checkpoint(tm
         trace=app.store.get('projection',rid)['live_compact']
         view,_,_=live.apply(rid,live.snapshot(rid),slots,app.context_compaction['profile_digest'])
         groups(messages)
-        from repo_code.context import estimate_tokens
+        from RepoHarness.context import estimate_tokens
         assert estimate_tokens([system,messages,[]])+4096<=32000
         assert source_hashes(app,rid)==before
         assert [m['content'] for m in app.store.messages(rid) if m['role']=='user']==users
@@ -69,7 +69,7 @@ async def test_completed_user_turns_cut_without_rewriting_users_or_checkpoint(tm
         groups([m for g in view for m in g])
         app.runtime.wait_for_user(rid)
         if turn==turns//2:
-            app.close();app=RepoCode(tmp_path/'host',provider,sandbox='local',context_compaction='live-experimental')
+            app.close();app=RepoHarness(tmp_path/'host',provider,sandbox='local',context_compaction='live-experimental')
             loader=TrustedStageLoader(app.runtime)
     assert earlier and provider.calls==0
     cuts=[x for x in app.store.values('live_compact_cut') if x['cut_state']=='COMMITTED']

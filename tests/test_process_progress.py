@@ -2,12 +2,12 @@
 import json
 from copy import deepcopy
 import pytest
-from repo_code.models import ToolCall, Budget
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.memory.models import MemoryProfile
-from repo_code.progress import coalesce_process_observations, observation
-from repo_code.context import groups
+from RepoHarness.models import ToolCall, Budget
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.progress import coalesce_process_observations, observation
+from RepoHarness.context import groups
 from test_memory_v2_contracts import memory_app
 
 
@@ -21,7 +21,7 @@ async def test_real_agent_successful_loop_stops_before_consuming_tool_budget(tmp
     source=tmp_path/'source'; source.mkdir()
     provider=ScriptedProvider([{'tool_calls':[command(str(i))]} for i in range(8)])
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False) if memory else None
-    app=RepoCode(tmp_path/'state',provider,'native',memory_profile=profile);app.sandbox.kit=sandbox_kit
+    app=RepoHarness(tmp_path/'state',provider,'native',memory_profile=profile);app.sandbox.kit=sandbox_kit
     try:
         run=app.new_task('Inspect then implement',source,budget=Budget(model_calls=20,tool_calls=100),authorize_process=True)
         report=await app.execute(run['id'])
@@ -51,7 +51,7 @@ async def test_model_can_recover_with_edit_and_retest_after_warning(tmp_path,san
         seen.append(status)
         return replies[index]
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False) if memory else None
-    app=RepoCode(tmp_path/'state',ScriptedProvider(handler=model),'native',memory_profile=profile);app.sandbox.kit=sandbox_kit
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(handler=model),'native',memory_profile=profile);app.sandbox.kit=sandbox_kit
     try:
         run=app.new_task('Inspect then implement',source,budget=Budget(model_calls=20,tool_calls=100),authorize_write=True,authorize_process=True)
         report=await app.execute(run['id'])
@@ -79,7 +79,7 @@ async def test_model_can_recover_with_edit_and_retest_after_warning(tmp_path,san
 @pytest.fixture
 def simulated_process(tmp_path,monkeypatch):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local')
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local')
     run=app.new_task('Control negative cases',source,budget=Budget(tool_calls=100),authorize_write=True,authorize_process=True)
     stdout=['tree'];environment=[app.sandbox.environment_digest];failure=[False]
     async def execute(req,op_id):
@@ -200,7 +200,7 @@ async def test_memory_projection_keeps_latest_full_tree(memory_app):
     for message in raw:
         if message['role']=='tool':
             body=json.loads(message['content']);ref=app.store.json_blob(body);body['result_artifact']=ref
-            from repo_code.util import digest
+            from RepoHarness.util import digest
             app.store.put('run_artifact',digest([run['id'],ref]),{'run_id':run['id'],'artifact':ref})
             message={**message,'content':json.dumps(body)}
         app.store.append_message(run['id'],message)

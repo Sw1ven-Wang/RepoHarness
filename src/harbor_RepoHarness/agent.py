@@ -8,16 +8,16 @@ from pathlib import Path
 
 from harbor.agents.base import BaseAgent
 from harbor.models.agent.context import AgentContext
-from repo_code.acceptance import Grader
-from repo_code.agent import CodingAgent
-from repo_code.broker import Broker
-from repo_code.governance import Releases
-from repo_code.models import Budget
-from repo_code.providers import OpenAIProvider
-from repo_code.runtime import Runtime
-from repo_code.service import RepoHarness
-from repo_code.storage import Store
-from repo_code.util import RepoError,ProviderNotDispatched,atomic_write,digest
+from RepoHarness.acceptance import Grader
+from RepoHarness.agent import CodingAgent
+from RepoHarness.broker import Broker
+from RepoHarness.governance import Releases
+from RepoHarness.models import Budget
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.runtime import Runtime
+from RepoHarness.service import RepoHarness
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError,ProviderNotDispatched,atomic_write,digest
 
 from .bridge import HarborSandbox,host_path
 
@@ -59,7 +59,7 @@ class BudgetedDeepSeek(OpenAIProvider):
             'calls':self.records},ensure_ascii=False,indent=2).encode())
 
 
-class HarborRepoCode(RepoHarness):
+class HarborRepoHarness(RepoHarness):
     def __init__(self,state_root,provider,environment,root,image_identity,process_cwd=None):
         self.provider=provider;self.store=Store(host_path(state_root))
         self.sandbox=HarborSandbox(self.store,environment,root,image_identity,process_cwd)
@@ -70,7 +70,7 @@ class HarborRepoCode(RepoHarness):
         self.agent=CodingAgent(self.store,self.runtime,self.broker,self.grader,self.releases,provider)
 
 
-class RepoCodeHarborAgent(BaseAgent):
+class RepoHarnessHarborAgent(BaseAgent):
     def __init__(self,*args,max_calls=30,max_tools=150,wall_seconds=3000,
                  token_limit=1200000,output_tokens=8192,thinking='enabled',
                  provider_base_url='https://api.deepseek.com',benchmark='swe-pro-v2',task_dir=None,**kwargs):
@@ -105,11 +105,11 @@ if hidden or credentials:
 if kind=='swe-pro-v2':
     root=next((str(p) for p in [Path('/app'),Path('/testbed')] if (p/'.git').exists()),None)
 else:
-    root='/app' if kind=='e2e-swe' else '/repo-code-workspace'
+    root='/app' if kind=='e2e-swe' else '/RepoHarness-workspace'
     Path(root).mkdir(parents=True,exist_ok=True)
     if not (Path(root)/'.git').exists():
         subprocess.run(['git','init'],cwd=root,check=True,capture_output=True)
-        subprocess.run(['git','-c','user.name=repo-code-benchmark','-c','user.email=benchmark@localhost',
+        subprocess.run(['git','-c','user.name=RepoHarness-benchmark','-c','user.email=benchmark@localhost',
             'commit','--allow-empty','-m','Empty benchmark workspace baseline'],cwd=root,check=True,capture_output=True)
 print(json.dumps({'root':root,'cwd':cwd,'hidden_present':hidden,'credential_names_present':credentials}))
 '''
@@ -123,7 +123,7 @@ print(json.dumps({'root':root,'cwd':cwd,'hidden_present':hidden,'credential_name
         base=before.stdout.strip()
         if not len(base)==40 or any(c not in '0123456789abcdef' for c in base):raise RepoError('INVALID_BASE_COMMIT')
         image=getattr(environment,'_image_identity',None) or environment.task_env_config.docker_image
-        state=host_path(self.logs_dir.parent/'repo-code-host-state')
+        state=host_path(self.logs_dir.parent/'RepoHarness-host-state')
         if state.exists():raise RepoError('HARBOR_FRESH_STATE_REQUIRED')
         client=AsyncOpenAI(api_key=os.environ['DEEPSEEK_API_KEY_REPO'],base_url=self.provider_base_url,
             timeout=180,max_retries=0)
@@ -131,7 +131,7 @@ print(json.dumps({'root':root,'cwd':cwd,'hidden_present':hidden,'credential_name
             base_url=self.provider_base_url,client=client,thinking=self.thinking,
             reasoning_effort='high' if self.thinking=='enabled' else None,max_tokens=self.output_tokens)
         process_cwd=info.get('cwd',root) if self.benchmark=='terminal-bench-2' else root
-        app=HarborRepoCode(state,provider,environment,root,image,process_cwd)
+        app=HarborRepoHarness(state,provider,environment,root,image,process_cwd)
         run=None;result=None;failure=None;capture=None
         try:
             source=state/'public-source'
@@ -169,13 +169,13 @@ print(json.dumps({'root':root,'cwd':cwd,'hidden_present':hidden,'credential_name
             except Exception as exc:
                 self.logs_dir.joinpath('patch-capture-error.txt').write_text(type(exc).__name__,encoding='utf-8')
             if run:
-                self.logs_dir.joinpath('repo-code-result.json').write_text(json.dumps(result or app.agent.report(run['id']),ensure_ascii=False,indent=2),encoding='utf-8')
+                self.logs_dir.joinpath('RepoHarness-result.json').write_text(json.dumps(result or app.agent.report(run['id']),ensure_ascii=False,indent=2),encoding='utf-8')
                 self.logs_dir.joinpath('trajectory.json').write_text(json.dumps(app.store.messages(run['id']),ensure_ascii=False,indent=2),encoding='utf-8')
             usages=[r.get('usage',{}) for r in provider.records]
             context.n_input_tokens=sum(u.get('prompt_tokens',0) for u in usages)
             context.n_output_tokens=sum(u.get('completion_tokens',0) for u in usages)
             context.n_cache_tokens=sum(u.get('prompt_cache_hit_tokens',0) for u in usages)
-            context.metadata={'repo_code_run_id':run['id'] if run else None,'official_score':'PENDING_OFFICIAL_VERIFIER',
+            context.metadata={'RepoHarness_run_id':run['id'] if run else None,'official_score':'PENDING_OFFICIAL_VERIFIER',
                 'internal_state':result['state'] if result else None,'base_commit':base,'image':image}
             await client.close()
         if capture is None or capture.return_code:raise RepoError('HARBOR_PATCH_CAPTURE_FAILED')

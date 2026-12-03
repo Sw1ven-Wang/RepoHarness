@@ -1,12 +1,12 @@
 """Offline evidence contracts, not model efficacy or publication evidence."""
 import copy,json
 import pytest
-from repo_code.episodes import EpisodeBuilder
-from repo_code.memory.evidence_pipeline import EvidencePipeline,inline_assertions,project_test_link,complete_diff_view
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.models import MemoryProfile
-from repo_code.util import digest,RepoError
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.memory.evidence_pipeline import EvidencePipeline,inline_assertions,project_test_link,complete_diff_view
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.util import digest,RepoError
 from test_curator_evidence_pipeline import prepared,provider,emit,procedure
 from test_procedure_draft_p0 import draft
 from test_review_workflow import setup

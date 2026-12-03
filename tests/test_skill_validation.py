@@ -1,16 +1,16 @@
 import copy,json
 from types import SimpleNamespace
 import pytest
-from repo_code.skill_validation import SkillValidator
-from repo_code.evaluation import TrialRunner
-from repo_code.capabilities import CapabilityRouter
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.models import MemoryProfile
-from repo_code.models import Assistant,ToolCall,Contract,Requirement,Check
-from repo_code.providers import ScriptedProvider
-from repo_code.acceptance import freeze_contract
-from repo_code.util import RepoError
+from RepoHarness.skill_validation import SkillValidator
+from RepoHarness.evaluation import TrialRunner
+from RepoHarness.capabilities import CapabilityRouter
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.models import Assistant,ToolCall,Contract,Requirement,Check
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.util import RepoError
 from test_elp_experience import initial,learn
 from test_docker_sandbox import docker_app
 
@@ -100,7 +100,7 @@ async def test_s1_binds_contract_and_freezes_registered_probe_inputs(tmp_path):
   rejected=validator.s1(ref,candidate.id,{'support':changed})
   assert rejected['reasons']==['SKILL_PROBE_SOURCE_CHANGED']
   forged=copy.deepcopy(app.store.get('capability_contract',ref));forged['steps']=['Unrelated guidance']
-  from repo_code.util import digest
+  from RepoHarness.util import digest
   forged_ref=digest(forged);app.store.put('capability_contract',forged_ref,forged)
   assert validator.s1(forged_ref,candidate.id,{'support':task})['reasons']==['SKILL_CONTRACT_SOURCE_BINDING']
   assert validator.s1(ref,candidate.id,{'support':task})['passed']

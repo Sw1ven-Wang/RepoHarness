@@ -1,12 +1,12 @@
 """Long unsafe histories must not write an archive per reclaimed group."""
-from repo_code.context import ContextEngine
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-import repo_code.history_archive as archives
+from RepoHarness.context import ContextEngine
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+import RepoHarness.history_archive as archives
 
 
 def test_long_fallback_uses_bounded_archive_batches(tmp_path,monkeypatch):
-    seed=tmp_path/'seed';seed.mkdir();app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local')
+    seed=tmp_path/'seed';seed.mkdir();app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local')
     run=app.new_task('Keep all raw evidence',seed,conversation=True)
     with app.store.tx() as c:
         for i in range(300):app.store.append_message(run['id'],{'role':'assistant','content':f'hypothesis {i} '+'Ω\\" '*400},c=c)

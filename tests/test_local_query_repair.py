@@ -1,9 +1,9 @@
 import pytest
 
-from repo_code.capabilities import CapabilityRouter
-from repo_code.models import Assistant, Budget, ToolCall
-from repo_code.providers import ScriptedProvider,model_configuration
-from repo_code.util import RepoError,digest
+from RepoHarness.capabilities import CapabilityRouter
+from RepoHarness.models import Assistant, Budget, ToolCall
+from RepoHarness.providers import ScriptedProvider,model_configuration
+from RepoHarness.util import RepoError,digest
 from test_elp_experience import initial,learn,approved_fixture
 from test_review_workflow import setup
 

@@ -3,7 +3,7 @@
 > **文档状态**：`DESIGN_REVIEW_V1.5`（设计评审稿；未开发、未部署、未做性能评测）  
 > **文档版本**：v1.5 · 2026-10-30  
 > **适用产品**：独立本地优先 Coding Agent（与项目学习 Agent、CareerForge 完全独立）  
-> **配套文档**：[02｜RSI 与技术实现设计](02_repo-code_RSI_Technical_Design.md)  
+> **配套文档**：[02｜RSI 与技术实现设计](02_RepoHarness_RSI_Technical_Design.md)
 > **v1.2 继承设计**：引入问题驱动的 **Targeted Evolution**、在线/离线双速处理、**Meta-Evolution**、**Complexity Governor**、替换/简化/淘汰优先的候选操作，以及探索空间与生产空间隔离。
 
 ---
@@ -492,7 +492,7 @@ Governor 是**确定性可信控制器**，不是额外的 LLM Agent；它读取
 
 本文重点回答：产品价值、业务操作、为什么需要 L0/L1/L2、哪些问题应该改进、各层修改范围、如何防膨胀、用户看到什么，以及各阶段何时算完成。
 
-[02｜RSI 与技术实现设计](02_repo-code_RSI_Technical_Design.md) 重点回答：运行时数据与接口、轻量问题检测算法、定向候选、Meta-Evolution、复杂度向量/预算、冻结评测与发布协议、故障与安全测试。
+[02｜RSI 与技术实现设计](02_RepoHarness_RSI_Technical_Design.md) 重点回答：运行时数据与接口、轻量问题检测算法、定向候选、Meta-Evolution、复杂度向量/预算、冻结评测与发布协议、故障与安全测试。
 
 
 ## 附录：v1.3 五项 P1 + v1.4 六项补充契约
@@ -503,7 +503,7 @@ Governor 是**确定性可信控制器**，不是额外的 LLM Agent；它读取
 4. **批准不意味着运行时提权**：所有进化代码运行在固定能力边界之外，不能直接执行高权限操作。
 5. **隐藏评测不可回流**：候选只能看 Dev 细节；隐藏集曝光沿后代血缘传播，下一次独立评测必须更换新的未见集合。
 
-完整接口与威胁模型见 [02 技术文档](02_repo-code_RSI_Technical_Design.md) 和 [03 Review 修复矩阵](03_Review_Fix_Matrix.md)。
+完整接口与威胁模型见 [02 技术文档](02_RepoHarness_RSI_Technical_Design.md) 和 [03 Review 修复矩阵](03_Review_Fix_Matrix.md)。
 
 ### v1.4 六项新补充（全部为待实现规范）
 

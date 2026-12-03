@@ -82,5 +82,5 @@ multi-benchmark pilot. Selection tools alone do not demonstrate that support.
 
 Tests: `tests/test_deepseek_protocol.py` plus explicit real-container tests in
 `integrations/harbor/tests/`. The latter require
-`REPO_CODE_HARBOR_TEST_IMAGE` and contain labelled ScriptedProvider protocol
+`REPOHARNESS_HARBOR_TEST_IMAGE` and contain labelled ScriptedProvider protocol
 fixtures; their results are never reported as real model benchmark scores.

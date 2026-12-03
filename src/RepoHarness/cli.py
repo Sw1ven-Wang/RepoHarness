@@ -15,7 +15,7 @@ from .util import RepoError, uid, atomic_write
 def output(value):print(json.dumps(value,ensure_ascii=False,indent=2,default=str))
 def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
 def auth_root(args):
-    return args.auth_root or Path(os.getenv('REPO_CODE_AUTH_ROOT') or args.state_root.parent/'.repo-code-auth')
+    return args.auth_root or Path(os.getenv('REPOHARNESS_AUTH_ROOT') or args.state_root.parent/'.RepoHarness-auth')
 
 def provider(args):
     if args.provider=='scripted':
@@ -52,11 +52,11 @@ def parser():
     p.add_argument('--version',action='version',version='RepoHarness 1.5.1')
     p.add_argument('--web-search',action='store_true',help='Enable web search (default backend: OpenAI)')
     p.add_argument('--search-provider',choices=['brave','openai'],help='Enable the selected search backend independently of the chat model')
-    p.add_argument('--state-root',type=Path,default=Path.home()/'.repo-code')
+    p.add_argument('--state-root',type=Path,default=Path.home()/'.RepoHarness')
     p.add_argument('--sandbox',choices=['auto','native','docker','local'],default='auto')
     p.add_argument('--image',help='Preinstalled Docker image pinned as repo@sha256:...')
     p.add_argument('--provider',choices=['openai','deepseek','anthropic','chatgpt-plan','scripted'],default='scripted')
-    p.add_argument('--auth-root',type=Path,help='Private ChatGPT OAuth store outside state and workspaces; or REPO_CODE_AUTH_ROOT')
+    p.add_argument('--auth-root',type=Path,help='Private ChatGPT OAuth store outside state and workspaces; or REPOHARNESS_AUTH_ROOT')
     p.add_argument('--model');p.add_argument('--base-url');p.add_argument('--api-key-env');p.add_argument('--script',type=Path)
     from .providers import EFFORTS
     p.add_argument('--reasoning-effort',choices=EFFORTS)

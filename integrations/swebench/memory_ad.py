@@ -20,13 +20,13 @@ from adapter import (ROOT, OUT, App, Environment, prepare_container, save,
                      trusted_baseline, patch_from_workspace)
 from driver import prompt, public_tasks, images
 from export_policy import load_verified_policy
-from repo_code.context import ContextEngine
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.service import memory_implementation_digest
-from repo_code.models import Budget
-from repo_code.providers import OpenAIProvider, ScriptedProvider, model_configuration
-from repo_code.util import RepoError, digest
+from RepoHarness.context import ContextEngine
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.service import memory_implementation_digest
+from RepoHarness.models import Budget
+from RepoHarness.providers import OpenAIProvider, ScriptedProvider, model_configuration
+from RepoHarness.util import RepoError, digest
 from learning_transfer import export_observations,import_observations
 from regression_fixtures import prove_additions
 
@@ -60,7 +60,7 @@ class AuditedProvider(OpenAIProvider):
     def __init__(self,dest,**kwargs):
         super().__init__(**kwargs);self.dest=dest;self.records=[];self.halt=None
     async def complete(self,system,messages,tools,on_delta=None,*,json_mode=False):
-        from repo_code.memory.budget import ContextBudgetCoordinator
+        from RepoHarness.memory.budget import ContextBudgetCoordinator
         options={'json_mode':True} if json_mode else {}
         coordinator=ContextBudgetCoordinator(self,64000,4096,500,request_options=options)
         budget=coordinator.assert_fits(system,messages,tools)
@@ -249,7 +249,7 @@ async def agent(api_key):
             finally:
                 if run and app:
                     result=result or app.agent.report(run['id'])
-                    save(dest/'repo-code-result.json',result)
+                    save(dest/'RepoHarness-result.json',result)
                     save(dest/'trajectory.json',app.store.messages(run['id']))
                     save(dest/'events.json',app.store.events(run['id'],trusted=True,limit=100000))
                     if app.memory:
@@ -266,7 +266,7 @@ async def agent(api_key):
                 usage=[x.get('usage',{}) for x in provider.records]
                 record={'instance_id':row['instance_id'],'arm':arm,'attempt':1,'status':'ADAPTER_ERROR' if error else 'COMPLETED',
                     'error':error,'run_id':run['id'] if run else None,'state_root':str(state),'release_digest':lock['release_digest'],
-                    'repo_code_state':(result or {}).get('state'),'repo_code_reason':(result or {}).get('reason'),
+                    'RepoHarness_state':(result or {}).get('state'),'RepoHarness_reason':(result or {}).get('reason'),
                     'model_calls':len(provider.records),'main_calls':sum(x['purpose']=='main' for x in provider.records),
                     'tool_calls':(result or {}).get('budget_used',{}).get('tool_calls',0),
                     'input_tokens':sum(x.get('prompt_tokens',0) for x in usage),'output_tokens':sum(x.get('completion_tokens',0) for x in usage),
@@ -276,8 +276,8 @@ async def agent(api_key):
                     'context_safety_warnings':sum(r.get('context_audit',{}).get('status') in {'SAFETY_MARGIN_USED','RESERVE_SHORTFALL'} for r in provider.records),
                     'actual_context_violations':sum(r.get('context_audit',{}).get('hard_violation',False) for r in provider.records)}
                 save(dest/'run.json',record);aggregate();print('AGENT_DONE',json.dumps(record),flush=True)
-            if error or provider.halt or record['repo_code_state'] in {'NEEDS_RECONCILIATION','CONTROL_PENDING','WAITING_APPROVAL','BLOCKED'}:
-                raise RepoError('PAID_RUN_STOP_CONDITION',str(error or record['repo_code_reason']))
+            if error or provider.halt or record['RepoHarness_state'] in {'NEEDS_RECONCILIATION','CONTROL_PENDING','WAITING_APPROVAL','BLOCKED'}:
+                raise RepoError('PAID_RUN_STOP_CONDITION',str(error or record['RepoHarness_reason']))
 
 
 def aggregate():
@@ -288,7 +288,7 @@ def aggregate():
             dest=OUT/'tasks'/row['instance_id']/arm
             if not (dest/'run.json').exists():continue
             rows.append(json.loads((dest/'run.json').read_text()))
-            predictions.append({'instance_id':row['instance_id'],'model_name_or_path':'repo-code-memory-'+arm+'__deepseek-flash',
+            predictions.append({'instance_id':row['instance_id'],'model_name_or_path':'RepoHarness-memory-'+arm+'__deepseek-flash',
                                 'model_patch':(dest/'patch.diff').read_text()})
         (OUT/'results'/f'{arm}_predictions.jsonl').write_text(''.join(json.dumps(x)+'\n' for x in predictions))
     save(OUT/'results/progress.json',rows)

@@ -2,11 +2,11 @@ import concurrent.futures
 import copy
 import json
 import pytest
-from repo_code.context import ContextEngine,estimate_tokens,groups
-from repo_code.live_compact_state import LiveProjection,configuration
-from repo_code.projection_epoch import EpochProjection
-from repo_code.util import RepoError,Faults,digest
-from repo_code.providers import OpenAIProvider
+from RepoHarness.context import ContextEngine,estimate_tokens,groups
+from RepoHarness.live_compact_state import LiveProjection,configuration
+from RepoHarness.projection_epoch import EpochProjection
+from RepoHarness.util import RepoError,Faults,digest
+from RepoHarness.providers import OpenAIProvider
 from epoch_helpers import closed_history,options,raw_hash,tool,new_app
 
 async def test_epoch_covers_historical_assistant_and_tools_preserves_users_and_sources(tmp_path):
@@ -123,9 +123,9 @@ async def test_corruption_revocation_receipt_and_fences(tmp_path,case):
         epoch.assert_current(rid,trace)
 
 async def test_l1_and_memory_history_are_raw_after_epoch(tmp_path):
-    from repo_code.episodes import EpisodeBuilder
-    from repo_code.memory.repository import MemoryRepository
-    from repo_code.memory.working_state import History
+    from RepoHarness.episodes import EpisodeBuilder
+    from RepoHarness.memory.repository import MemoryRepository
+    from RepoHarness.memory.working_state import History
     app,run=await closed_history(tmp_path);rid=run['id'];history=History(MemoryRepository(app.store),app.runtime)
     original=history.records(rid);builder=EpisodeBuilder(app.store);ids=builder.capture_run(rid)
     before={k:app.store.get('l1_episode',k) for k in ids};source=raw_hash(app,rid)
@@ -134,7 +134,7 @@ async def test_l1_and_memory_history_are_raw_after_epoch(tmp_path):
     assert builder.capture_run(rid)==ids and {k:app.store.get('l1_episode',k) for k in ids}==before
 
 async def test_memory_epoch_shares_raw_coverage_without_auxiliary_model(tmp_path):
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness.memory.models import MemoryProfile
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False,semantic_consolidation=False,
         max_tokens=64000,reserve_tokens=4096,evidence_tokens=2000,auxiliary_calls=0)
     app,run=await closed_history(tmp_path,memory_profile=profile,count=8);rid=run['id']
@@ -170,7 +170,7 @@ async def test_prepare_commit_rejects_changed_host_fence(tmp_path,change):
     assert not epoch.pointer(rid)
 
 async def test_memory_segments_use_raw_ranges_and_bind_epoch(tmp_path):
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness.memory.models import MemoryProfile
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False,semantic_consolidation=False,max_tokens=64000,evidence_tokens=2000)
     app,run=await closed_history(tmp_path,count=8,memory_profile=profile);rid=run['id']
     epoch=EpochProjection(app.store,app.runtime)
@@ -210,7 +210,7 @@ async def test_stale_artifact_read_cannot_restore_a_revoked_original(tmp_path,ki
     span=next(s for s in b['coverage'] if s['level'])
     ref=b['archive_ref'] if kind=='archive' else span['card_digest']
     # Registration may precede revocation. Broker execution must check again.
-    from repo_code.models import ToolCall
+    from RepoHarness.models import ToolCall
     req=app.broker.register_call(rid,'stale-source',ToolCall(id='stale-source',name='artifact.read',arguments={'artifact':ref}))
     app.store.put('revocation','message:'+span['source_ids'][0],{'reason':'revoked after request registration'})
     receipt=await app.broker.submit(req)

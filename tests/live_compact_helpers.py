@@ -1,10 +1,10 @@
 import json
 
-from repo_code.live_compact import LiveCompactProfile
-from repo_code.models import ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import canonical, digest
+from RepoHarness.live_compact import LiveCompactProfile
+from RepoHarness.models import ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import canonical, digest
 
 
 def records(count=8, size=5400, result_changes=None):
@@ -26,7 +26,7 @@ async def history(tmp_path, *, memory_profile=None, count=8, provider=None, mode
     source=tmp_path/'source';source.mkdir()
     for i in range(count):
         (source/f'f{i}.py').write_text(f'# file {i}\n'+'value = 42\n'*490,encoding='utf-8')
-    app=RepoCode(tmp_path/'host',provider or ScriptedProvider(),sandbox='local',memory_profile=memory_profile,
+    app=RepoHarness(tmp_path/'host',provider or ScriptedProvider(),sandbox='local',memory_profile=memory_profile,
                  context_compaction=mode,live_compact_profile=profile)
     run=app.new_task('Keep the public API unchanged.',source,authorize_write=True,budget=budget)
     for i in range(count):

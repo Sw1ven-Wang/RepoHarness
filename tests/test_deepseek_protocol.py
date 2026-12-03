@@ -2,7 +2,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from repo_code.providers import OpenAIProvider,model_configuration,openai_messages
+from RepoHarness.providers import OpenAIProvider,model_configuration,openai_messages
 
 
 class Stream:

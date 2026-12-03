@@ -2,8 +2,8 @@
 import asyncio
 import pytest
 from conftest import tool
-from repo_code.commands import command_evidence
-from repo_code.work_status import work_status
+from RepoHarness.commands import command_evidence
+from RepoHarness.work_status import work_status
 
 
 def form(kind,code):

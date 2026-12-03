@@ -6,11 +6,11 @@ import shlex
 import uuid
 import pytest
 from adapter import ROOT,Environment,prepare_container,save
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 def test_network_configuration_is_explicit(monkeypatch):
-    monkeypatch.delenv('REPO_CODE_TASK_NETWORK',raising=False)
-    monkeypatch.delenv('REPO_CODE_DOCKER_NETWORK',raising=False)
+    monkeypatch.delenv('REPOHARNESS_TASK_NETWORK',raising=False)
+    monkeypatch.delenv('REPOHARNESS_DOCKER_NETWORK',raising=False)
     assert Environment.policy()['mode']=='public'
     assert Environment.policy('offline')['docker_network']=='none'
     for mode in ('host','container:other','invalid'):
@@ -30,7 +30,7 @@ with urllib.request.urlopen('https://pypi.org/pypi/sqlfluff/0.7.0/json',timeout=
     assert response.status==200
     metadata=json.load(response)
 assert metadata['info']['version']=='0.7.0'
-download=Path('/tmp/repo-code-network-download');download.mkdir()
+download=Path('/tmp/RepoHarness-network-download');download.mkdir()
 command=[sys.executable,'-m','pip','download','sqlfluff==0.7.0','--no-deps','--only-binary=:all:',
     '--no-cache-dir','--disable-pip-version-check','--index-url','https://pypi.org/simple',
     '--timeout','30','--retries','0','-d',str(download)]
@@ -57,7 +57,7 @@ print(json.dumps({'dns_addresses':addresses,'https_status':200,'downloaded_packa
 
 @pytest.mark.asyncio
 async def test_live_dns_https_and_original_requested_download(monkeypatch):
-    monkeypatch.setenv('REPO_CODE_TASK_NETWORK','public')
+    monkeypatch.setenv('REPOHARNESS_TASK_NETWORK','public')
     task='sqlfluff__sqlfluff-1625'
     row={'instance_id':task,'repo':'sqlfluff/sqlfluff','base_commit':'14e1a23a3166b9a645a16de96f694c77a5d4abb7',
         'problem_statement':'Network capability probe only; no model execution.'}
@@ -78,7 +78,7 @@ async def test_live_dns_https_and_original_requested_download(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_explicit_offline_mode_remains_offline():
-    env=Environment('repo-code-harbor-controller:2026-10-31','rc-net-offline-'+uuid.uuid4().hex[:10],activate=False,network_mode='offline')
+    env=Environment('repoharness-harbor-controller:2026-10-31','rc-net-offline-'+uuid.uuid4().hex[:10],activate=False,network_mode='offline')
     try:
         script="import json,os,socket;s=socket.socket();s.settimeout(2);allowed=False\ntry:s.connect(('1.1.1.1',443));allowed=True\nexcept OSError:pass\nfinally:s.close()\nassert not allowed;assert os.listdir('/sys/class/net')==['lo'];print(json.dumps({'egress_allowed':allowed,'interfaces':os.listdir('/sys/class/net')}))"
         result=await env.exec('python -I -c '+shlex.quote(script),timeout_sec=10)

@@ -4,13 +4,13 @@ import asyncio
 import json
 from pathlib import Path
 from evaluate_memory_v2 import provider,write
-from repo_code.context import groups,ContextEngine
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.working_state import semantic_message
-from repo_code.service import RepoHarness
-from repo_code.providers import ScriptedProvider
-from repo_code.models import Budget
-from repo_code.util import canonical,digest
+from RepoHarness.context import groups,ContextEngine
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.models import Budget
+from RepoHarness.util import canonical,digest
 
 ROOT=Path(__file__).resolve().parents[1]
 SOURCE_SETS=[[

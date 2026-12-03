@@ -1,10 +1,10 @@
 """Offline protocol tests; no scripted outcome proves model benefit."""
 import pytest
-from repo_code.util import RepoError,digest
-from repo_code.models import Budget
-from repo_code.governance import HoldoutVault
-from repo_code.evaluation import SuiteEvaluator
-from repo_code.providers import ScriptedProvider
+from RepoHarness.util import RepoError,digest
+from RepoHarness.models import Budget
+from RepoHarness.governance import HoldoutVault
+from RepoHarness.evaluation import SuiteEvaluator
+from RepoHarness.providers import ScriptedProvider
 from test_review_workflow import setup
 
 def prepared(tmp_path):
@@ -34,7 +34,7 @@ def test_frozen_collection_persistence_duplicates_and_quotas(tmp_path):
         with pytest.raises(RepoError,match='BUDGET_MISMATCH'):q.nominate(key,cohort(v,'promotion',budget={'model_calls':5}))
         q.nominate(key,cohort(v,'promotion'));q.nominate(key,cohort(v,'final'))
         assert q.status(key)['status']=='READY_FOR_GATES'
-        from repo_code.prospective import ProspectiveCertification
+        from RepoHarness.prospective import ProspectiveCertification
         assert ProspectiveCertification(app,e).status(key)==q.status(key)
         assert not app.store.values('gate') and app.releases.active()['digest']==c.base_release_digest
         with pytest.raises(RepoError,match='ALREADY_FROZEN'):q.freeze(c.id,budget=Budget(),counts=dict.fromkeys(q.ROLES,2))
@@ -93,7 +93,7 @@ def test_tampered_freeze_and_nonfinite_budget(tmp_path):
 
 @pytest.mark.asyncio
 async def test_actual_native_gates_preserve_integration_only_and_approval(app,tmp_path):
-    from repo_code.demo import task_fixture,coding_fixture
+    from RepoHarness.demo import task_fixture,coding_fixture
     c=app.releases.candidate('fixture',{'retry_policy':{'kind':'config','max_identical_failures':2,
         'require_new_evidence':True}},'offline recovery fixture',[])
     vault=HoldoutVault(app.store);ev=SuiteEvaluator(app,vault,coding_fixture)

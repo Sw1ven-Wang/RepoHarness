@@ -1,14 +1,14 @@
 import pytest
 
-from repo_code.context import ContextEngine,estimate_tokens,groups
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError
+from RepoHarness.context import ContextEngine,estimate_tokens,groups
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError
 
 
 def make_history(tmp_path):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local')
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local')
     run=app.new_task('Long public specification: '+'x'*4500,source)
     for i in range(20):
         app.store.append_message(run['id'],{'role':'assistant','content':'','reasoning_content':'r'*100,

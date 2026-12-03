@@ -14,7 +14,7 @@ from .models import Assistant, ToolCall
 from .providers import OpenAIProvider, openai_tool_aliases
 from .util import RepoError
 
-NAMESPACE = 'repo_code'
+NAMESPACE = 'RepoHarness'
 
 
 def _dict(value):

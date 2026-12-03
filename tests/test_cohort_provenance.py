@@ -1,6 +1,6 @@
 import pytest
-from repo_code.governance import HoldoutVault
-from repo_code.util import RepoError
+from RepoHarness.governance import HoldoutVault
+from RepoHarness.util import RepoError
 from test_review_workflow import setup
 
 @pytest.mark.parametrize('mode',['independent','same-group','renamed-source','legacy'])

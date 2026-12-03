@@ -2,12 +2,12 @@
 import json
 import pytest
 
-from repo_code.context import estimate_tokens,groups
-from repo_code.memory.models import MemoryProfile
-from repo_code.models import Assistant,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError,digest
+from RepoHarness.context import estimate_tokens,groups
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.models import Assistant,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError,digest
 from test_memory_v2_contracts import extraction
 
 
@@ -19,7 +19,7 @@ def make_app(tmp_path,memory):
         return Assistant(text='Turn complete.',usage={'input_tokens':10,'output_tokens':2})
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False,max_tokens=16000,
                           reserve_tokens=4096,safety_tokens=500,auxiliary_calls=None,total_token_budget=None) if memory else None
-    app=RepoCode(tmp_path/'state',ScriptedProvider(handler=reply),'local',memory_profile=profile)
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(handler=reply),'local',memory_profile=profile)
     run=app.new_task('Overall project goal',source,conversation=True,authorize_write=True)
     return app,run
 

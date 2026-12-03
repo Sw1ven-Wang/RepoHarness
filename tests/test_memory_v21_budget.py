@@ -4,12 +4,12 @@ import json
 from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-from repo_code.memory.budget import ContextBudgetCoordinator
-from repo_code.providers import OpenAIProvider,ScriptedProvider
-from repo_code.memory.models import MemoryProfile
-from repo_code.models import Assistant
-from repo_code.context import estimate_tokens,groups
-from repo_code.util import RepoError
+from RepoHarness.memory.budget import ContextBudgetCoordinator
+from RepoHarness.providers import OpenAIProvider,ScriptedProvider
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.models import Assistant
+from RepoHarness.context import estimate_tokens,groups
+from RepoHarness.util import RepoError
 from test_memory_v2_contracts import memory_app,record,compact,state
 
 
@@ -114,11 +114,11 @@ def test_BUD_R1_10_optional_observation_reclamation_fits_original_limit():
 
 
 def test_legacy_facade_can_measure_the_same_native_request(memory_app):
-    from repo_code.service import RepoCode
-    from repo_code.context import ContextEngine
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.context import ContextEngine
     app,_,source=memory_app
     p=OpenAIProvider('fixture',client=SimpleNamespace(),max_tokens=4096)
-    legacy=RepoCode(app.store.root/'legacy',p,'local');run=legacy.new_task('Preserve interface',source)
+    legacy=RepoHarness(app.store.root/'legacy',p,'local');run=legacy.new_task('Preserve interface',source)
     legacy.store.append_message(run['id'],{'role':'assistant','content':'x'*18000})
     legacy.store.append_message(run['id'],{'role':'user','content':'Continue preserving the interface'})
     engine=ContextEngine(legacy.store,legacy.runtime,lambda s,m,t:p.build_request(s,m,t)[0],4096)
@@ -152,7 +152,7 @@ async def test_externalized_output_revocation_blocks_envelope_and_artifact_read(
 @pytest.mark.asyncio
 async def test_escape_heavy_artifact_pages_original_bytes_without_wrapper_chain(memory_app):
     from conftest import tool
-    from repo_code.util import canonical,digest
+    from RepoHarness.util import canonical,digest
     app,run,_=memory_app
     content=('nested '+json.dumps({'code':'\\'*12+'"'*6})+'\n')*500
     raw=content.encode();ref=app.store.blob(raw)
@@ -173,7 +173,7 @@ async def test_escape_heavy_artifact_pages_original_bytes_without_wrapper_chain(
 
 
 def test_explicit_unlimited_model_calls_keeps_other_resource_limits(memory_app):
-    from repo_code.models import Budget
+    from RepoHarness.models import Budget
     app,_,source=memory_app
     run=app.new_task('Explicit operator unlimited calls',source,budget=Budget(model_calls=None,tool_calls=1,wall_seconds=600))
     app.runtime.consume(run['id'],'model_calls',1001)

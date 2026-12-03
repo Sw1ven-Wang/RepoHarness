@@ -10,11 +10,11 @@ import json
 from pathlib import Path
 from memory_repair_dev import BudgetAuditProvider
 from evaluate_memory_v2 import provider,write
-from repo_code.context import groups
-from repo_code.memory.models import MemoryProfile
-from repo_code.service import RepoHarness
-from repo_code.models import Budget
-from repo_code.util import digest,canonical
+from RepoHarness.context import groups
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.service import RepoHarness
+from RepoHarness.models import Budget
+from RepoHarness.util import digest,canonical
 
 ROOT=Path(__file__).resolve().parents[1]
 def _json(value):

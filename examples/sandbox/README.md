@@ -9,14 +9,14 @@
 ./scripts/setup_docker_sandbox.ps1
 
 # 日常 CLI：自动带上该镜像及 gpt-6.1-sol / medium 配置
-./scripts/repo-code-docker.ps1 --help
+./scripts/RepoHarness-docker.ps1 --help
 
 # 需要重建时执行；构建时联网安装依赖，任务运行期禁网
 ./scripts/setup_docker_sandbox.ps1 -Rebuild
 
 # 按配置运行真实任务，会产生 API 调用费用；每次使用新目录
 .\.venv\Scripts\python.exe scripts/capability_benchmark.py `
-  --state .repo-code/capability-retest `
+  --state .RepoHarness/capability-retest `
   --output reports/capability-validation/live-retest --live
 ```
 

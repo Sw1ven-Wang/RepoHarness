@@ -2,12 +2,12 @@
 import json
 from types import SimpleNamespace as NS
 import pytest
-from repo_code.models import ToolCall
-from repo_code.providers import OpenAIProvider,openai_messages
-from repo_code.service import RepoCode
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.working_state import semantic_message
-from repo_code.util import RepoError
+from RepoHarness.models import ToolCall
+from RepoHarness.providers import OpenAIProvider,openai_messages
+from RepoHarness.service import RepoHarness
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.working_state import semantic_message
+from RepoHarness.util import RepoError
 from test_providers_mcp import FakeStream,chunk
 
 
@@ -45,7 +45,7 @@ async def test_actual_loop_recovers_invalid_then_length_without_any_tool_effect(
     streams=[FakeStream([chunk(calls=[NS(index=0,id='bad',function=NS(name='create',arguments='{"path":"unexpected.py",'))],finish='tool_calls',usage=NS(prompt_tokens=100,completion_tokens=20))]),
              FakeStream([chunk(calls=[NS(index=0,id='partial',function=NS(name='create',arguments='{"path":"unexpected.py","content":"x"}'))],finish='length',usage=NS(prompt_tokens=110,completion_tokens=4096))]),
              FakeStream([chunk('Investigation complete.',finish='stop',usage=NS(prompt_tokens=120,completion_tokens=5))])]
-    p,q=native(*streams);app=RepoCode(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
+    p,q=native(*streams);app=RepoHarness(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
     source=tmp_path/'source';source.mkdir();run=app.new_task('Inspect without a frozen delivery Contract',source)
     result=await app.execute(run['id'])
     assert result['state']=='PARTIAL' and result['reason'].startswith('CANDIDATE_READY_EXTERNAL_EVALUATION')
@@ -62,8 +62,8 @@ async def test_actual_loop_recovers_invalid_then_length_without_any_tool_effect(
 
 @pytest.mark.asyncio
 async def test_raw_argument_metadata_is_denied_at_broker_boundary(tmp_path):
-    from repo_code.providers import ScriptedProvider
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),'local');source=tmp_path/'source';source.mkdir();run=app.new_task('Read only',source)
+    from RepoHarness.providers import ScriptedProvider
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),'local');source=tmp_path/'source';source.mkdir();run=app.new_task('Read only',source)
     with pytest.raises(RepoError) as error:app.broker.register_call(run['id'],'turn',ToolCall(id='x',name='glob',arguments={},argument_error='bad JSON',raw_arguments='{'))
     assert error.value.code=='INVALID_TOOL_JSON' and not app.store.values('host_call')
 
@@ -74,7 +74,7 @@ async def test_transport_error_after_usage_does_not_erase_known_cost(tmp_path):
         async def _items(self):
             yield chunk(usage=NS(prompt_tokens=17,completion_tokens=9))
             raise ConnectionResetError('injected disconnect')
-    p,_=native(Broken([]));app=RepoCode(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
+    p,_=native(Broken([]));app=RepoHarness(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
     source=tmp_path/'source';source.mkdir();run=app.new_task('Inspect',source)
     result=await app.execute(run['id'])
     row=app.memory.repo.values('memory_budget')[0]
@@ -89,7 +89,7 @@ async def test_truncated_reply_after_cancel_adds_no_recovery_guidance(tmp_path):
         async def _items(self):
             app.runtime.admit(run['id'],'cancel','CANCEL')
             yield chunk('partial',finish='length',usage=NS(prompt_tokens=10,completion_tokens=5))
-    p,_=native(Cancel([]));app=RepoCode(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only'))
+    p,_=native(Cancel([]));app=RepoHarness(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only'))
     source=tmp_path/'source';source.mkdir();run=app.new_task('Inspect',source)
     await app.execute(run['id'])
     assert not any('Runtime response rejected' in m.get('content','') for m in app.store.messages(run['id']))
@@ -97,7 +97,7 @@ async def test_truncated_reply_after_cancel_adds_no_recovery_guidance(tmp_path):
 
 @pytest.mark.asyncio
 async def test_json_auxiliary_mode_is_explicit_in_native_request_and_budget():
-    from repo_code.memory.budget import ContextBudgetCoordinator
+    from RepoHarness.memory.budget import ContextBudgetCoordinator
     p,q=native(FakeStream([chunk('{"changes":[]}',finish='stop',usage=NS(prompt_tokens=100,completion_tokens=5))]))
     profile=MemoryProfile(mode='lexical_only',max_tokens=16000,reserve_tokens=4096,safety_tokens=500)
     coordinator=ContextBudgetCoordinator.auxiliary(p,profile,json_mode=True)
@@ -119,7 +119,7 @@ async def test_quote_handles_resolve_in_host_and_invented_handles_are_denied(tmp
             text=json.dumps({'changes':[{'claim_id':'decision','kind':'DECISION','quote_id':'invented' if invent_handle else handle,'epistemic_status':'USER_STATED'}],'retained_open_loop_ids':[]})
             return FakeStream([chunk(text,finish='stop',usage=NS(prompt_tokens=100,completion_tokens=30))])
     p=OpenAIProvider('fixture',client=NS(chat=NS(completions=References())),max_tokens=4096)
-    app=RepoCode(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
+    app=RepoHarness(tmp_path/'host',p,'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
     source=tmp_path/'input';source.mkdir();run=app.new_task('Preserve public interfaces and integer cents.',source)
     records=app.memory.history.records(run['id']);_,state=app.memory.reducer.reduce(run['id'])
     if invent_handle:

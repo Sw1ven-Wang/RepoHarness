@@ -439,11 +439,11 @@ class Broker:
             completion_marker = None
             independent_ref = None
             if probe_ref:
-                completion_marker = '__REPO_CODE_CHECK_COMPLETED_' + uid('')
+                completion_marker = '__REPOHARNESS_CHECK_COMPLETED_' + uid('')
                 argv = [argv[0], argv[1], argv[2] + '\nprint(' + repr(completion_marker) + ')\n']
             elif not a.get('expect_workspace_change'):
                 from .commands import independent_assertion_command
-                token = '__REPO_CODE_CHECK_COMPLETED_' + uid('')
+                token = '__REPOHARNESS_CHECK_COMPLETED_' + uid('')
                 independent = independent_assertion_command(argv,stdin,token)
                 if independent:
                     argv,stdin = independent,''

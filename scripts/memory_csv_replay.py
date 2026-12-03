@@ -23,14 +23,14 @@ def main():
     p.add_argument('--restrict-recorded-sources',action='store_true',help='Explicit counterfactual fixture: discard recorded claims outside the new prefix; not an exact API replay')
     args=p.parse_args();args.output.mkdir(parents=True,exist_ok=False)
     sys.path.insert(0,str(args.source_root.resolve()/'src'))
-    from repo_code.service import RepoHarness
-    from repo_code.providers import OpenAIProvider
-    from repo_code.models import Assistant
-    from repo_code.memory.models import MemoryProfile
-    from repo_code.tool_models import definitions
-    from repo_code.context import estimate_tokens,groups
-    from repo_code.util import digest,canonical
-    from repo_code.memory.encoders import LocalEncoder
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.providers import OpenAIProvider
+    from RepoHarness.models import Assistant
+    from RepoHarness.memory.models import MemoryProfile
+    from RepoHarness.tool_models import definitions
+    from RepoHarness.context import estimate_tokens,groups
+    from RepoHarness.util import digest,canonical
+    from RepoHarness.memory.encoders import LocalEncoder
     shadow=args.output/'shadow';shutil.copytree(args.input_host,shadow)
     with sqlite3.connect(shadow/'runtime.db') as c:
         c.row_factory=sqlite3.Row;row=c.execute('SELECT * FROM runs').fetchone();data=json.loads(row['data']);run_id=row['id']

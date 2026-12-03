@@ -8,10 +8,10 @@ import time
 import tempfile
 from evaluate_memory_v2 import provider,AuditProvider,write
 from memory_task_trials import tasks,trial
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.encoders import LocalEncoder
-from repo_code.memory.budget import ContextBudgetCoordinator
-from repo_code.util import RepoError,canonical,digest
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.encoders import LocalEncoder
+from RepoHarness.memory.budget import ContextBudgetCoordinator
+from RepoHarness.util import RepoError,canonical,digest
 
 ROOT=Path(__file__).resolve().parents[1]
 

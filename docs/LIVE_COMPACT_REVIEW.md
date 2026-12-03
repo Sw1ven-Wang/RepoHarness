@@ -33,9 +33,9 @@ official SWE-bench gold patches/hidden grading material are required.
 | Wheel builds | Windows and Linux passed; both new modules present |
 | Staged source review | 24 selected files; no environment credential or token-pattern scan hits |
 
-Native test host: `repo-code-native-validation` at
+Native test host: `repoharness-native-validation` at
 `sha256:eb25bbe4ad55ebfb3840a62d3f182ba864386f912ffd0826360c14cf7d5eaf88`,
-with OpenAI SDK 3.42.0. Docker task image: `repo-code-sandbox` at
+with OpenAI SDK 3.42.0. Docker task image: `repoharness-sandbox` at
 `sha256:994f52230f4076c130f60882056d3f82adb3359dda1d1bfbe41a9ffa41811607`.
 The native test container had no network or model credentials.
 

@@ -1,9 +1,9 @@
 # SWE-bench 联网任务容器
 
 此目录是后续实验使用的工作版 Adapter。已经完成的 DEV-2 及其源码快照仍位于
-`E:\Coding\repo-code-evals\pilot2-20261101\pilot2`，不会被本目录更新覆盖。
+`E:\Coding\RepoHarness-evals\pilot2-20261101\pilot2`，不会被本目录更新覆盖。
 
-任务容器默认使用 `public` 策略，连接专用 Docker bridge `repo-code-eval-egress`，
+任务容器默认使用 `public` 策略，连接专用 Docker bridge `RepoHarness-eval-egress`，
 可以解析域名、访问 HTTPS 和下载依赖。该网络关闭同网容器互通，不发布宿主机端口。
 Docker socket、Host 目录、API Key 和评测材料仍只位于可信控制侧。
 本策略允许公网出站，不是目标域名白名单，也不保证阻断宿主机网络服务；
@@ -23,10 +23,10 @@ Docker socket、Host 目录、API Key 和评测材料仍只位于可信控制侧
 
 环境变量：
 
-- `REPO_CODE_TASK_NETWORK=public`：默认，可联网。
-- `REPO_CODE_TASK_NETWORK=offline`：显式断网。
-- `REPO_CODE_DOCKER_NETWORK=repo-code-eval-egress`：可选专用网络名。
-- `REPO_CODE_EVAL_ROOT=/eval`：可信评测数据与输出根目录；在 Windows 上映射到 E 盘。
+- `REPOHARNESS_TASK_NETWORK=public`：默认，可联网。
+- `REPOHARNESS_TASK_NETWORK=offline`：显式断网。
+- `REPOHARNESS_DOCKER_NETWORK=RepoHarness-eval-egress`：可选专用网络名。
+- `REPOHARNESS_EVAL_ROOT=/eval`：可信评测数据与输出根目录；在 Windows 上映射到 E 盘。
 
 网络策略写入 Sandbox identity、Release、预检清单及逐题 Run 记录。
 预检后切换网络策略会被拒绝，需要新预检和新实验标识。模型会被明确告知是否可联网。
@@ -42,9 +42,9 @@ python -m pytest -p asyncio test_adapter.py test_network.py -q
 ```
 
 本次验证记录：
-`E:\Coding\repo-code-evals\pilot2-20261101\network-enabled-20261101\network-validation`。
+`E:\Coding\RepoHarness-evals\pilot2-20261101\network-enabled-20261101\network-validation`。
 此前任务容器已经清理，联网策略用于下一次使用本工作版创建的任务容器。
-开始新实验时必须使用新的 `REPO_CODE_EVAL_ROOT`；不要把输出指向旧的冻结结果目录。
+开始新实验时必须使用新的 `REPOHARNESS_EVAL_ROOT`；不要把输出指向旧的冻结结果目录。
 
 使用此工作版开始新模型实验之前，仍需完成冻结选题、官方 gold/空补丁控制、
 环境预检与模型费用上限配置；创建联网能力不会自动发起新一轮评测。
@@ -68,7 +68,7 @@ Docker bridge 说明：https://docs.docker.com/engine/network/drivers/bridge/
 2026-11-02 验收：32 项 Adapter 回归、348 项原生回归通过（另 8 项未纳入原生筛选）；
 原 PyVista 6779 字节候选完整导出，SHA-256 不变。新版 Memory A/D 在 DEV 两题各执行一次，
 官方评分 A=1/2、D=1/2：两组 PyVista 均通过，SQLFluff 均空补丁。不是 TEST-20 分数。
-评测记录：`E:\Coding\repo-code-evals\memory-ad-dev2-20261102\pilot2\REPORT.zh-CN.md`。
+评测记录：`E:\Coding\RepoHarness-evals\memory-ad-dev2-20261102\pilot2\REPORT.zh-CN.md`。
 原始 Run 暴露了两项后续问题：工具预算拒绝留下 REGISTERED 请求，触发待对账状态；
 PyVista D 实际输入估算误差导致预留预算超出 11 Token，触发本地保护。两者均保留原始证据。
 本轮采用独立可信调度器只继续未尝试的 Run，不改固定 Agent/Release/参数、不重跑；
@@ -98,4 +98,4 @@ D-on 按 PyVista → SQLFluff 学习顺序，显式使用本次实验共享 scop
 369 项原生回归及最终 45 项 Adapter 回归通过。D-on 第二题导入 1 条历史结束观测，
 同一条观测被选入 93 次，未增加成功题数。原生语义巩固另受 64,000 字节输入上限约束，
 本轮没有产生可检索的模型经验规则，不能据此证明完整语义经验迁移或长期收益。
-详见 `E:\Coding\repo-code-evals\memory-ad64-learning-dev2-20261102\pilot2\REPORT.zh-CN.md`。
+详见 `E:\Coding\RepoHarness-evals\memory-ad64-learning-dev2-20261102\pilot2\REPORT.zh-CN.md`。

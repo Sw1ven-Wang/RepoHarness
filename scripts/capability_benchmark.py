@@ -15,11 +15,11 @@ from pathlib import Path
 import shutil
 import time
 
-from repo_code.models import Contract,Budget
-from repo_code.providers import OpenAIProvider
-from repo_code.service import RepoHarness
-from repo_code.util import RepoError,atomic_write,digest,redact_data,redact
-from repo_code.workspace import Workspace
+from RepoHarness.models import Contract,Budget
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError,atomic_write,digest,redact_data,redact
+from RepoHarness.workspace import Workspace
 
 ROOT=Path(__file__).resolve().parents[1]
 

@@ -1,17 +1,17 @@
 import copy
 import pytest
 from pathlib import Path
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.memory.models import MemoryProfile
-from repo_code.util import RepoError,digest
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.util import RepoError,digest
 from learning_transfer import export_observations,import_observations
 
 SCOPE='eval:cross-task-fixture'
 
 
 def service(path):
-    return RepoCode(path,ScriptedProvider(),'local',memory_profile=MemoryProfile(
+    return RepoHarness(path,ScriptedProvider(),'local',memory_profile=MemoryProfile(
         mode='lexical_only',learning_enabled=True,auto_activate_observations=True,semantic_consolidation=False))
 
 

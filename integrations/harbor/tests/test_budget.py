@@ -3,8 +3,8 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from harbor_repo_code.agent import BudgetedDeepSeek
-from repo_code.util import RepoError,ProviderNotDispatched
+from harbor_RepoHarness.agent import BudgetedDeepSeek
+from RepoHarness.util import RepoError,ProviderNotDispatched
 
 
 def client(finish='stop',fail=False):

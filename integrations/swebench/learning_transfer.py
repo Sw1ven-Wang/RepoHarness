@@ -5,9 +5,9 @@ proposals, official verdicts, or grading artifacts are transferred.
 """
 import json
 from pathlib import Path
-from repo_code.util import RepoError,digest,canonical
-from repo_code.governance import Lineage
-from repo_code.memory.models import ClaimRecord
+from RepoHarness.util import RepoError,digest,canonical
+from RepoHarness.governance import Lineage
+from RepoHarness.memory.models import ClaimRecord
 
 
 def export_observations(app,run_id):

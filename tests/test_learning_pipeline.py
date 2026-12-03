@@ -1,8 +1,8 @@
 """Native-stage linkage contracts; scripted validation never authorizes reuse."""
 import copy
 import pytest
-from repo_code.util import RepoError,digest
-from repo_code.learning_pipeline import LearningPipeline
+from RepoHarness.util import RepoError,digest
+from RepoHarness.learning_pipeline import LearningPipeline
 from test_procedure_promotion import fixture,Runner,model
 
 
@@ -93,15 +93,15 @@ async def test_scope_missing_validation_and_unknown_dispatch_do_not_call_models(
 
 @pytest.mark.asyncio
 async def test_host_stage_is_saved_before_batch_and_replayed_after_restart(tmp_path):
-    from repo_code.service import RepoCode
-    from repo_code.providers import ScriptedProvider
-    from repo_code.episodes import EpisodeBuilder
-    from repo_code.verified_stages import VerifiedStages
+    from RepoHarness.service import RepoHarness
+    from RepoHarness.providers import ScriptedProvider
+    from RepoHarness.episodes import EpisodeBuilder
+    from RepoHarness.verified_stages import VerifiedStages
     from test_review_v151 import human_contract
     from test_curator_evidence_pipeline import provider
 
     root = tmp_path / 'state'
-    app = RepoCode(root, ScriptedProvider(), 'local')
+    app = RepoHarness(root, ScriptedProvider(), 'local')
     collected = []
     try:
         collection = app.session_experiences().create_collection('project:stages', 'live')
@@ -135,7 +135,7 @@ async def test_host_stage_is_saved_before_batch_and_replayed_after_restart(tmp_p
     finally:
         app.close()
 
-    app = RepoCode(root, ScriptedProvider(), 'local')
+    app = RepoHarness(root, ScriptedProvider(), 'local')
     dispatched = []
     try:
         app.store.put('operator_config', 'curator_evidence_pipeline', {'procedure_draft_stage': True})

@@ -2,11 +2,11 @@
 import copy
 import json
 import pytest
-from repo_code.context import ContextEngine,groups,estimate_tokens
-from repo_code.models import ToolCall
-from repo_code.projection_epoch import EpochProjection
-from repo_code.providers import OpenAIProvider
-from repo_code.util import RepoError
+from RepoHarness.context import ContextEngine,groups,estimate_tokens
+from RepoHarness.models import ToolCall
+from RepoHarness.projection_epoch import EpochProjection
+from RepoHarness.providers import OpenAIProvider
+from RepoHarness.util import RepoError
 from epoch_helpers import new_app,raw_hash,options
 
 
@@ -29,7 +29,7 @@ async def test_native_epoch_150_turns_exact_assistants_pairing_and_restart(tmp_p
     provider.reasoning_effort='low';provider.thinking=None;provider.preserve_reasoning=True
     serialize=lambda s,m,t:provider.build_request(s,m,t)[0]
     engine=ContextEngine(app.store,app.runtime,request_serializer=serialize,output_reserve=4096,provider=provider)
-    from repo_code.tool_models import definitions
+    from RepoHarness.tool_models import definitions
     schema=definitions();curve=[]
     try:
         for stage in range(1,151):

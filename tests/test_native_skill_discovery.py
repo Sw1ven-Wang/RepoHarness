@@ -1,6 +1,6 @@
 import pytest
-from repo_code.capabilities import CapabilityRouter
-from repo_code.capability_binding import bind
+from RepoHarness.capabilities import CapabilityRouter
+from RepoHarness.capability_binding import bind
 from test_elp_experience import initial,learn,approved_fixture
 from test_portable_capability import SLOTS,RULES,args
 from test_review_workflow import tool
@@ -72,9 +72,9 @@ async def test_unoffered_cross_run_and_revoked_capabilities_are_not_discovered(t
 
 @pytest.mark.asyncio
 async def test_host_protocol_survives_evidence_read_without_reinjecting_full_guidance(tmp_path):
-    from repo_code.providers import ScriptedProvider,model_configuration
-    from repo_code.agent import CodingAgent
-    from repo_code.util import ProviderNotDispatched
+    from RepoHarness.providers import ScriptedProvider,model_configuration
+    from RepoHarness.agent import CodingAgent
+    from RepoHarness.util import ProviderNotDispatched
     app,old,router,route=await fixture(tmp_path,offered=False)
     captured=[]
     def respond(system,messages,tools,count):

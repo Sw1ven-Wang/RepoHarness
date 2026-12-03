@@ -4,7 +4,7 @@ import yaml
 from adapter import patch_from_workspace
 from regression_fixtures import RuleFixtureAddition
 from test_adapter import baseline,git
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 NAME='test/fixtures/rules/std_rule_cases/L031.yml'
 BEFORE=b'rule: L031\nold_case:\n  pass_str: SELECT a\n'

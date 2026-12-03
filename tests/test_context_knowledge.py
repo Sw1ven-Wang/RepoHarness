@@ -1,8 +1,8 @@
 import pytest
-from repo_code.context import ContextEngine,groups
-from repo_code.knowledge import Knowledge,project_scope
-from repo_code.util import RepoError,digest
-from repo_code.governance import Lineage
+from RepoHarness.context import ContextEngine,groups
+from RepoHarness.knowledge import Knowledge,project_scope
+from RepoHarness.util import RepoError,digest
+from RepoHarness.governance import Lineage
 from conftest import new_run
 
 @pytest.mark.parametrize('history',[

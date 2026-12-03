@@ -74,7 +74,7 @@ class Contract(Value):
     global_required_checks: list[str] = Field(default_factory=list)
     coverage: dict[str, list[str]]
     allowed_paths: list[str] = Field(default_factory=lambda: ["**"])
-    forbidden_paths: list[str] = Field(default_factory=lambda: [".git", ".git/**", ".repo-code", ".repo-code/**"])
+    forbidden_paths: list[str] = Field(default_factory=lambda: [".git", ".git/**", ".repo-code", ".RepoHarness", ".repo-code/**", ".RepoHarness/**"])
     protected_paths: list[str] = Field(default_factory=list)
     max_changed_files: int = Field(100, ge=0, le=10000)
     deliverable: Literal["source", "artifact"] = "source"

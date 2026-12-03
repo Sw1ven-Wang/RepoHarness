@@ -1,10 +1,10 @@
 """Trusted non-dispatch is explicit; an empty Usage or budget code proves nothing."""
 import pytest
-from repo_code.models import Assistant
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.util import RepoError,ProviderNotDispatched
-from repo_code.memory.models import MemoryProfile
+from RepoHarness.models import Assistant
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.util import RepoError,ProviderNotDispatched
+from RepoHarness.memory.models import MemoryProfile
 
 
 @pytest.mark.asyncio
@@ -12,7 +12,7 @@ from repo_code.memory.models import MemoryProfile
 async def test_main_call_host_denial_vs_unknown_provider_failure(tmp_path,proved):
     source=tmp_path/'source';source.mkdir()
     error=(ProviderNotDispatched if proved else RepoError)('BUDGET_EXHAUSTED')
-    app=RepoCode(tmp_path/'state',ScriptedProvider([error]),'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
+    app=RepoHarness(tmp_path/'state',ScriptedProvider([error]),'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
     try:
         run=app.new_task('Do not dispatch if admission fails',source)
         result=await app.execute(run['id'])
@@ -31,7 +31,7 @@ async def test_main_call_host_denial_vs_unknown_provider_failure(tmp_path,proved
 @pytest.mark.parametrize('proved',[False,True])
 async def test_auxiliary_call_uses_same_dispatch_proof(tmp_path,purpose,proved):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only'))
     try:
         run=app.new_task('Preserve public behavior',source);rid=run['id']
         error=(ProviderNotDispatched if proved else RepoError)('BUDGET_EXHAUSTED')
@@ -55,7 +55,7 @@ async def test_auxiliary_call_uses_same_dispatch_proof(tmp_path,purpose,proved):
 @pytest.mark.asyncio
 async def test_compaction_host_budget_rejection_is_not_a_summary_failure(tmp_path,monkeypatch):
     source=tmp_path/'source';source.mkdir()
-    app=RepoCode(tmp_path/'state',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
+    app=RepoHarness(tmp_path/'state',ScriptedProvider(),'local',memory_profile=MemoryProfile(mode='lexical_only',learning_enabled=False))
     try:
         run=app.new_task('Keep the request',source);rid=run['id']
         for i in range(20):app.store.append_message(rid,{'role':'assistant','content':'mandatory historical proposal '*600})

@@ -3,7 +3,7 @@ import hashlib
 import re
 from dataclasses import dataclass
 import yaml
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 
 def _load(data):

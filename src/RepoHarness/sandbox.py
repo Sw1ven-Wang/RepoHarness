@@ -130,7 +130,7 @@ class Sandbox:
             for p in (root/"workspace").rglob("*"):
                 if p.is_symlink():raise RepoError("LINK_DENIED")
                 p.chmod(0o777 if p.is_dir() else 0o666)
-            name="repo-code-"+lease_id
+            name="RepoHarness-"+lease_id
             cmd=["docker","run","-i","--rm","--name",name,"--network=none","--read-only","--cap-drop=ALL","--security-opt=no-new-privileges","--pids-limit=32","--memory=768m","--cpus=1","--user=65534:65534","--tmpfs=/tmp:rw,nosuid,size=64m","-v",f"{root/'workspace'}:/workspace"+(":ro" if readonly else ""),"-w","/workspace",self.image,*argv];cwd=None
         else:
             if argv[0] in {"python", "python3"}:
@@ -155,7 +155,7 @@ class Sandbox:
             def send_input():
                 try:proc.stdin.write(stdin.encode());proc.stdin.close()
                 except (BrokenPipeError,OSError,ValueError):pass
-            threading.Thread(target=send_input,name="repo-code-stdin",daemon=True).start()
+            threading.Thread(target=send_input,name="RepoHarness-stdin",daemon=True).start()
             return lease_id
         except BaseException:
             out.close();err.close()
@@ -180,7 +180,7 @@ class Sandbox:
             # Container IDs are owned, generated before execution and never caller supplied.
             for lid,p in self._processes.items():
                 if p is item:
-                    subprocess.run(["docker","rm","-f","repo-code-"+lid],capture_output=True,timeout=10)
+                    subprocess.run(["docker","rm","-f","RepoHarness-"+lid],capture_output=True,timeout=10)
         if os.name=="posix":
             with contextlib.suppress(ProcessLookupError):os.killpg(proc.pid,signal.SIGKILL)
         else:

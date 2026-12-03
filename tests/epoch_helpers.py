@@ -1,14 +1,14 @@
 import json
-from repo_code.models import Budget,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.context import groups
-from repo_code.util import digest
+from RepoHarness.models import Budget,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.context import groups
+from RepoHarness.util import digest
 
 def new_app(tmp_path,*,mode='live-experimental-v2',memory_profile=None,source_lines=490,live_profile=None):
     source=tmp_path/'source';source.mkdir(parents=True)
     (source/'file.py').write_text('counter = 0\n'+''.join(f'# public source line {n} with padding\n' for n in range(source_lines)),encoding='utf-8')
-    app=RepoCode(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction=mode,
+    app=RepoHarness(tmp_path/'host',ScriptedProvider(),sandbox='local',context_compaction=mode,
         live_compact_profile=live_profile if live_profile is not None else {'trigger_ratio':0.1,'forecast_ratio':0.15} if mode=='live-experimental' else None,
         memory_profile=memory_profile)
     run=app.new_task('Task 1: preserve public API.',source,conversation=True,authorize_write=True,

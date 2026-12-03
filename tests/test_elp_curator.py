@@ -3,15 +3,15 @@ import asyncio
 import copy
 import json
 import pytest
-from repo_code.models import Assistant,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.memory.repository import MemoryRepository
-from repo_code.memory.consolidation import Consolidator
-from repo_code.memory.models import MemoryProfile
-from repo_code.memory.curation import EpisodeCuration
-from repo_code.episodes import EpisodeBuilder
-from repo_code.evolution import EvolutionEngine
-from repo_code.util import RepoError
+from RepoHarness.models import Assistant,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.memory.repository import MemoryRepository
+from RepoHarness.memory.consolidation import Consolidator
+from RepoHarness.memory.models import MemoryProfile
+from RepoHarness.memory.curation import EpisodeCuration
+from RepoHarness.episodes import EpisodeBuilder
+from RepoHarness.evolution import EvolutionEngine
+from RepoHarness.util import RepoError
 from test_review_workflow import setup,tool
 
 PROCEDURE={'triggers':['A focused behavior check failed after a source change'],
@@ -225,7 +225,7 @@ async def test_admission_response_and_growth_boundaries(tmp_path,mode):
     app,run,eid,owner=await fixture(tmp_path)
     try:
         if mode=='hidden':
-            from repo_code.governance import Lineage
+            from RepoHarness.governance import Lineage
             Lineage(app.store).expose(eid,'final','family')
         if mode=='growth':owner.profile=owner.profile.model_copy(update={'max_items':1})
         def output(payload,i):return {'status':'COMPLETE','claims':[claim(payload,'OBSERVATION','a'),claim(payload,'HYPOTHESIS','b')]}

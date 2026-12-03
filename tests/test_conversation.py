@@ -1,15 +1,15 @@
 import pytest
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.models import Assistant, Budget
-from repo_code.util import RepoError
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.models import Assistant, Budget
+from RepoHarness.util import RepoError
 
 def fixture(tmp_path,budget=None,conversation=True,memory=False):
     source=tmp_path/'source';source.mkdir()
     p=ScriptedProvider(handler=lambda *a:Assistant(text='Acknowledged.'))
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness.memory.models import MemoryProfile
     profile=MemoryProfile(mode='lexical_only',learning_enabled=False) if memory else None
-    app=RepoCode(tmp_path/'state',p,'local',memory_profile=profile)
+    app=RepoHarness(tmp_path/'state',p,'local',memory_profile=profile)
     run=app.new_task('First turn',source,budget=budget,conversation=conversation)
     return app,run['id'],p
 
@@ -57,14 +57,14 @@ async def test_cancel_blocks_followup(tmp_path):
 
 def test_subscription_output_cap_is_serialized():
     from types import SimpleNamespace
-    from repo_code.chatgpt_provider import ChatGPTPlanProvider
+    from RepoHarness.chatgpt_provider import ChatGPTPlanProvider
     p=ChatGPTPlanProvider('m',auth=SimpleNamespace(),max_output_tokens=4096)
     assert p.build_request('s',[{'role':'user','content':'u'}],[])[0]['max_output_tokens']==4096
     assert 'max_output_tokens' not in ChatGPTPlanProvider('m',auth=SimpleNamespace()).build_request('s',[],[])[0]
 
 @pytest.mark.asyncio
 async def test_active_clock_does_not_reset_between_turns(tmp_path,monkeypatch):
-    import repo_code.runtime as module
+    import RepoHarness.runtime as module
     clock=[100.0];monkeypatch.setattr(module,'now',lambda:clock[0])
     app,rid,p=fixture(tmp_path,Budget(wall_seconds=10))
     clock[0]=106.0;await app.execute(rid)

@@ -8,17 +8,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from harbor_repo_code.agent import HarborRepoCode
-from harbor_repo_code.bridge import host_path
-from repo_code.models import Assistant,Budget,OperationRequest,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.workspace import Workspace
+from harbor_RepoHarness.agent import HarborRepoHarness
+from harbor_RepoHarness.bridge import host_path
+from RepoHarness.models import Assistant,Budget,OperationRequest,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.workspace import Workspace
 
 
 class DockerTransport:
     def __init__(self,container):
         self.container=container;self.executions=0;self.drop_reply=False
-        self.workdir='/repo-code-fixture'
+        self.workdir='/RepoHarness-fixture'
         self._owned_container=container;self.started=asyncio.Event()
     async def exec(self,command,cwd=None,timeout_sec=120,**kwargs):
         is_process='proc=subprocess.Popen' in command
@@ -38,18 +38,18 @@ class DockerTransport:
 
 @pytest.fixture
 def transport():
-    image=os.environ['REPO_CODE_HARBOR_TEST_IMAGE']
+    image=os.environ['REPOHARNESS_HARBOR_TEST_IMAGE']
     cid=subprocess.check_output(['docker','run','-d','--network=none','--cap-drop=ALL',
         '--security-opt=no-new-privileges',image,'sleep','600'],text=True).strip()
     env=DockerTransport(cid)
     subprocess.run(['docker','exec',cid,'bash','-lc',
-        'mkdir /repo-code-fixture && cd /repo-code-fixture && git init -q && git -c user.name=fixture -c user.email=fixture@localhost commit -q --allow-empty -m baseline'],check=True,capture_output=True)
+        'mkdir /RepoHarness-fixture && cd /RepoHarness-fixture && git init -q && git -c user.name=fixture -c user.email=fixture@localhost commit -q --allow-empty -m baseline'],check=True,capture_output=True)
     yield env
     subprocess.run(['docker','rm','-f',cid],capture_output=True)
 
 
 async def app_and_run(tmp_path,transport,responses):
-    app=HarborRepoCode(tmp_path/'host',ScriptedProvider(responses),transport,transport.workdir,os.environ['REPO_CODE_HARBOR_TEST_IMAGE'])
+    app=HarborRepoHarness(tmp_path/'host',ScriptedProvider(responses),transport,transport.workdir,os.environ['REPOHARNESS_HARBOR_TEST_IMAGE'])
     source=host_path(tmp_path/'source');files,_=await app.sandbox.export(source);app.sandbox.synced=files
     run=app.new_task('Adapter integration fixture only',source,budget=Budget(model_calls=5,wall_seconds=120),authorize_write=True,authorize_process=True)
     return app,run
@@ -57,8 +57,8 @@ async def app_and_run(tmp_path,transport,responses):
 
 @pytest.mark.asyncio
 async def test_original_loop_file_process_and_idempotent_receipt(tmp_path,transport):
-    responses=[Assistant(tool_calls=[ToolCall(id='write',name='create',arguments={'path':'repo_code_probe.py','content':'print(42)\n'})]),
-        Assistant(tool_calls=[ToolCall(id='execute',name='process.run',arguments={'argv':['python3','repo_code_probe.py']})]),Assistant(text='Done')]
+    responses=[Assistant(tool_calls=[ToolCall(id='write',name='create',arguments={'path':'RepoHarness_probe.py','content':'print(42)\n'})]),
+        Assistant(tool_calls=[ToolCall(id='execute',name='process.run',arguments={'argv':['python3','RepoHarness_probe.py']})]),Assistant(text='Done')]
     app,run=await app_and_run(tmp_path,transport,responses)
     result=await app.execute(run['id'])
     assert result['state']=='PARTIAL' and result['reason'].startswith('EXPLORATION_ONLY')
@@ -68,9 +68,9 @@ async def test_original_loop_file_process_and_idempotent_receipt(tmp_path,transp
     receipt=await app.broker.submit(request)
     assert receipt['status']=='SUCCEEDED' and receipt['result']['stdout']=='42\n'
     assert transport.executions==1
-    actual=await transport.exec('python3 repo_code_probe.py')
+    actual=await transport.exec('python3 RepoHarness_probe.py')
     assert actual.stdout=='42\n'
-    patch=await transport.exec('git add -N -- repo_code_probe.py && git --no-pager diff --binary -- repo_code_probe.py')
+    patch=await transport.exec('git add -N -- RepoHarness_probe.py && git --no-pager diff --binary -- RepoHarness_probe.py')
     assert patch.return_code==0 and '+print(42)' in patch.stdout
 
 

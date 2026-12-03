@@ -3,11 +3,11 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-from repo_code.models import ToolCall,OperationRequest
-from repo_code.util import RepoError,Faults,digest
-from repo_code.workspace import Workspace,Mutator,relative_path
-from repo_code.ipc import BrokerServer,BrokerClient,Tokens
-from repo_code.sandbox import Sandbox
+from RepoHarness.models import ToolCall,OperationRequest
+from RepoHarness.util import RepoError,Faults,digest
+from RepoHarness.workspace import Workspace,Mutator,relative_path
+from RepoHarness.ipc import BrokerServer,BrokerClient,Tokens
+from RepoHarness.sandbox import Sandbox
 from conftest import new_run,tool
 
 @pytest.mark.parametrize('path',['../outside','/tmp/x','C:/foo','a\\b','a/./b','NUL.txt','aux','x/COM1','x:stream','x/../../z','a\x00b','a.','dir/ LPT1.'])

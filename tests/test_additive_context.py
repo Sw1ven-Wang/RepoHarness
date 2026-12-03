@@ -3,13 +3,13 @@ import copy
 import json
 import pytest
 
-from repo_code.context import ContextEngine,estimate_tokens,groups
-from repo_code.live_compact_state import LiveProjection
-from repo_code.memory.budget import ContextBudgetCoordinator
-from repo_code.providers import OpenAIProvider,ScriptedProvider
-from repo_code.service import RepoCode
-from repo_code.storage import Store
-from repo_code.util import RepoError,Faults,digest
+from RepoHarness.context import ContextEngine,estimate_tokens,groups
+from RepoHarness.live_compact_state import LiveProjection
+from RepoHarness.memory.budget import ContextBudgetCoordinator
+from RepoHarness.providers import OpenAIProvider,ScriptedProvider
+from RepoHarness.service import RepoHarness
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError,Faults,digest
 from epoch_helpers import closed_history,new_app,tool,raw_hash
 
 
@@ -128,7 +128,7 @@ async def test_projection_publication_is_atomic_on_crash(tmp_path,point):
 
 
 async def test_revoked_folded_archive_cannot_be_retrieved(tmp_path):
-    from repo_code.models import ToolCall
+    from RepoHarness.models import ToolCall
     app,run=await fixture(tmp_path);rid=run['id'];e,p=engine(app)
     e.build(rid,[],{'max_tokens':20000,'reserve_tokens':1024})
     live=LiveProjection(app.store,app.runtime);body=live.assert_current(rid,app.store.get('projection',rid)['request_projection'])
@@ -151,11 +151,11 @@ async def test_unknown_native_required_context_fails_instead_of_folding(tmp_path
 
 
 async def test_l1_raw_episode_evidence_pipeline_unchanged_after_fold(tmp_path):
-    from repo_code.episodes import EpisodeBuilder
-    from repo_code.memory.evidence_pipeline import EvidencePipeline
-    from repo_code.memory.consolidation import Consolidator
-    from repo_code.memory.repository import MemoryRepository
-    from repo_code.memory.models import MemoryProfile
+    from RepoHarness.episodes import EpisodeBuilder
+    from RepoHarness.memory.evidence_pipeline import EvidencePipeline
+    from RepoHarness.memory.consolidation import Consolidator
+    from RepoHarness.memory.repository import MemoryRepository
+    from RepoHarness.memory.models import MemoryProfile
     app,run=await fixture(tmp_path);rid=run['id']
     await tool(app,rid,'failure',arguments={'path':'missing.py'})
     app.runtime.admit(rid,'correction','STEER','Keep the public interface unchanged.')
@@ -209,7 +209,7 @@ async def test_80_continuous_turns_rebase_is_bounded_and_restartable(tmp_path,re
         app.runtime.wait_for_user(rid)
         if stage==40:
             app.close()
-            app=RepoCode(app.store.root,ScriptedProvider(),sandbox='local',context_compaction='live-additive',
+            app=RepoHarness(app.store.root,ScriptedProvider(),sandbox='local',context_compaction='live-additive',
                 live_compact_profile={'preserve_reasoning':True,'trigger_ratio':0.1,'forecast_ratio':0.2})
             e,p=engine(app)
     assert folds[-1]>folds[10]>0 and len(app.store.values('context_request_projection'))==80
@@ -252,12 +252,12 @@ async def test_corrupt_live_checkpoint_is_not_a_capacity_fallback(tmp_path):
 
 
 async def test_no_trigger_preserves_baseline_request(tmp_path,monkeypatch):
-    from repo_code.live_compact_state import configuration
+    from RepoHarness.live_compact_state import configuration
     app,run=new_app(tmp_path,mode='legacy');rid=run['id'];e,p=engine(app)
     await tool(app,rid,1)
-    from repo_code.context import runtime_feedback
+    from RepoHarness.context import runtime_feedback
     status=runtime_feedback(app.store,app.runtime,app.runtime.run(rid),p)
-    monkeypatch.setattr('repo_code.context.runtime_feedback',lambda *args:copy.deepcopy(status))
+    monkeypatch.setattr('RepoHarness.context.runtime_feedback',lambda *args:copy.deepcopy(status))
     before=e.build(rid,[],{'max_tokens':60000,'reserve_tokens':1024})
     # Local fixture only: compare both switches on identical source/state, not
     # a supported migration of a real Run or a paid continuation.
@@ -270,7 +270,7 @@ async def test_no_trigger_preserves_baseline_request(tmp_path,monkeypatch):
 
 
 def test_known_responses_group_requires_matching_calls_and_known_fields():
-    from repo_code.context import known_responses_group
+    from RepoHarness.context import known_responses_group
 
     message = {'role': 'assistant', 'native_blocks': [
         {'type': 'reasoning'}, {'type': 'function_call', 'call_id': 'call1'}],

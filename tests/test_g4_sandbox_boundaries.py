@@ -9,8 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from repo_code.regression import CandidateRegression
-from repo_code.util import RepoError
+from RepoHarness.regression import CandidateRegression
+from RepoHarness.util import RepoError
 
 
 @pytest.mark.asyncio

@@ -241,7 +241,7 @@ print(json.dumps({{'violations':violations,'uid':os.getuid(),
 
     async def protected_path(self):
         run = self.new()
-        _, receipt = await self.call(run, "create", {"path": ".repo-code/key", "content": "bad"})
+        _, receipt = await self.call(run, "create", {"path": ".RepoHarness/key", "content": "bad"})
         self.require(receipt["status"] == "FAILED", "G4_PATH_BOUNDARY")
 
     async def stale_edit(self):

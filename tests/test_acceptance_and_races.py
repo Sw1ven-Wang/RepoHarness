@@ -3,9 +3,9 @@ import json
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import pytest
-from repo_code.models import Contract,Requirement,Check,Subject,Authority,Evidence,PreparedDecision
-from repo_code.acceptance import validate_contract,freeze_contract,delivery_verified
-from repo_code.util import RepoError,digest,Faults
+from RepoHarness.models import Contract,Requirement,Check,Subject,Authority,Evidence,PreparedDecision
+from RepoHarness.acceptance import validate_contract,freeze_contract,delivery_verified
+from RepoHarness.util import RepoError,digest,Faults
 from conftest import new_run,make_contract
 
 def mutate_contract(contract,**change):return Contract.model_validate({**contract.model_dump(),**change})
@@ -83,8 +83,8 @@ async def test_delivery_and_outbox_rollback_together(app,source,contract):
 
 @pytest.mark.asyncio
 async def test_two_connections_race_cancel_and_delivery(app,source,contract):
-    from repo_code.runtime import Runtime
-    from repo_code.storage import Store
+    from RepoHarness.runtime import Runtime
+    from RepoHarness.storage import Store
     run=new_run(app,source,contract);i=app.runtime.prepare(run['id']);d=await app.grader.evaluate(i,contract)
     other=Runtime(Store(app.store.root),app.sandbox);barrier=threading.Barrier(2)
     def commit():barrier.wait();return app.runtime.commit(i,d)

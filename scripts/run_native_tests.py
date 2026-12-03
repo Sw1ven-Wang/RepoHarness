@@ -56,8 +56,8 @@ def archive_source(output):
 
 
 async def probe_native():
-    from repo_code.storage import Store
-    from repo_code.sandbox import Sandbox
+    from RepoHarness.storage import Store
+    from RepoHarness.sandbox import Sandbox
     if sys.platform!='linux' or os.geteuid()!=0:raise RuntimeError('Linux root test host required')
     if any(k in os.environ for k in ['OPENAI_API_KEY','ANTHROPIC_API_KEY']):raise RuntimeError('Credentials must not enter the test host')
     # Root must be able to stop a process after dropping its UID.
@@ -79,7 +79,7 @@ async def probe_native():
 def inside(selection,timeout_seconds=1800):
     destination=Path('/work/results');destination.mkdir(parents=True,exist_ok=True)
     sandbox,preflight=asyncio.run(probe_native());write(destination/'preflight.json',preflight)
-    env=os.environ.copy();env.update(PYTHONPATH=str(ROOT/'src'),REPO_CODE_TEST_KIT=str(sandbox.kit),PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
+    env=os.environ.copy();env.update(PYTHONPATH=str(ROOT/'src'),REPOHARNESS_TEST_KIT=str(sandbox.kit),PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
     if selection:
         nodes=json.loads(Path('/input/selection.json').read_text(encoding='utf-8'))
         if not nodes or len(nodes)!=len(set(nodes)):raise ValueError('Selection must contain unique node IDs')
@@ -126,14 +126,14 @@ def host(args):
         base=json.loads((ROOT/'examples/sandbox/validation-config.json').read_text(encoding='utf-8'))
         digests=json.loads(checked(['docker','image','inspect',profile['base_tag'],'--format','{{json .RepoDigests}}'],timeout=20))
         if base['image'] not in digests:raise RuntimeError('Local base tag differs from the reviewed pinned sandbox image')
-        build=['docker','buildx','build','--load','--pull=false','--tag','repo-code-native-validation:1.5.1',
+        build=['docker','buildx','build','--load','--pull=false','--tag','repoharness-native-validation:1.5.1',
                '--build-arg','BASE_IMAGE='+profile['base_tag'],'--file',str(ROOT/'examples/sandbox/Dockerfile.native-validation'),
                '--metadata-file',str(output/'image-build-metadata.json'),str(ROOT/'examples/sandbox')]
         with (output/'image-build.log').open('w',encoding='utf-8') as log:
             built=subprocess.run(build,stdout=log,stderr=subprocess.STDOUT,timeout=600)
         if built.returncode:raise RuntimeError('Native image build failed; see image-build.log')
-        refs=json.loads(checked(['docker','image','inspect','repo-code-native-validation:1.5.1','--format','{{json .RepoDigests}}'],timeout=20))
-        profile['image']=next(r for r in refs if r.startswith('repo-code-native-validation@sha256:'))
+        refs=json.loads(checked(['docker','image','inspect','repoharness-native-validation:1.5.1','--format','{{json .RepoDigests}}'],timeout=20))
+        profile['image']=next(r for r in refs if r.startswith('repoharness-native-validation@sha256:'))
         write(profile_path,profile)
     if not re.fullmatch(r'[^\s]+@sha256:[a-f0-9]{64}',profile['image']):raise ValueError('Repository digest required')
     checked(['docker','image','inspect',profile['image']],timeout=20)

@@ -9,27 +9,27 @@ import sys
 import time
 
 import pytest
-from repo_code.models import Assistant,ToolCall
-from repo_code.providers import ScriptedProvider
-from repo_code.storage import Store
-from repo_code.maintenance import Maintenance,restore_backup
-from repo_code.delivery import Delivery
-from repo_code.skills import import_skill,export_skill
-from repo_code.mcp import validate_schema
-from repo_code.util import RepoError
+from RepoHarness.models import Assistant,ToolCall
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.storage import Store
+from RepoHarness.maintenance import Maintenance,restore_backup
+from RepoHarness.delivery import Delivery
+from RepoHarness.skills import import_skill,export_skill
+from RepoHarness.mcp import validate_schema
+from RepoHarness.util import RepoError
 from conftest import new_run
 
 ROOT=Path(__file__).resolve().parents[1]
 
 def command(app,*args,timeout=30):
     env=os.environ.copy();env['PYTHONPATH']=str(ROOT/'src')
-    result=subprocess.run([sys.executable,'-m','repo_code','--state-root',str(app.store.root),'--sandbox','native',*args],capture_output=True,text=True,env=env,timeout=timeout)
+    result=subprocess.run([sys.executable,'-m','RepoHarness','--state-root',str(app.store.root),'--sandbox','native',*args],capture_output=True,text=True,env=env,timeout=timeout)
     return result,json.loads(result.stdout) if result.stdout.strip() else None
 
 
 def test_cli_help_and_version():
     for arg in ('--help','--version'):
-        p=subprocess.run([sys.executable,'-m','repo_code',arg],capture_output=True,text=True)
+        p=subprocess.run([sys.executable,'-m','RepoHarness',arg],capture_output=True,text=True)
         assert p.returncode==0 and 'RepoHarness' in p.stdout
 
 @pytest.mark.asyncio
@@ -105,11 +105,11 @@ def test_hard_exit_after_file_effect_before_response_recovers_original_operation
     env=os.environ.copy();env['PYTHONPATH']=str(ROOT/'src')
     code=r'''
 import asyncio,os,sys
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-from repo_code.models import ToolCall
-from repo_code.util import Faults
-app=RepoCode(sys.argv[1],ScriptedProvider(),'native')
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.models import ToolCall
+from RepoHarness.util import Faults
+app=RepoHarness(sys.argv[1],ScriptedProvider(),'native')
 req=app.broker.register_call(sys.argv[2],'crash-turn',ToolCall(id='crash-write',name='create',arguments={'path':'survivor.txt','content':'one effect'}))
 class ExitFaults:
  def hit(self,name):
@@ -135,7 +135,7 @@ def test_mcp_rejects_unsupported_schema_instead_of_ignoring(app):
 
 
 def test_project_knowledge_not_injected_into_other_project(app,source,tmp_path,contract):
-    from repo_code.knowledge import project_scope
+    from RepoHarness.knowledge import project_scope
     k=app.runtime.knowledge
     a=k.draft('memory','alpha','python private alpha',project_scope(source),['operator'])
     k.activate(a['id'],'operator')
@@ -156,7 +156,7 @@ def test_evolution_skill_cannot_bypass_full_release_gates(app):
 
 
 def test_complexity_remove_replaces_extension_with_safe_default(app):
-    from repo_code.governance import DEFAULTS
+    from RepoHarness.governance import DEFAULTS
     parent=app.releases.candidate('p',{'planning_policy':{'kind':'config','instructions':'extra '*100}},'replace',[])
     removed=app.releases.candidate('p',{'planning_policy':{'kind':'config'}},'remove redundant extension',[],operation='REMOVE',base=parent.candidate_release_digest)
     assert app.releases.components(removed.candidate_release_digest)['planning_policy']==DEFAULTS['planning_policy']
@@ -172,7 +172,7 @@ def test_event_display_redacts_known_secret_shapes(app):
 
 @pytest.mark.asyncio
 async def test_metered_provider_does_not_reset_failed_attempt_budget():
-    from repo_code.providers import MeteredProvider
+    from RepoHarness.providers import MeteredProvider
     ledger={'calls':0,'limit':1,'usage':[]}
     class Failing:
         async def complete(self,*args,**kwargs):raise RepoError('UPSTREAM_ERROR')
@@ -183,7 +183,7 @@ async def test_metered_provider_does_not_reset_failed_attempt_budget():
 
 @pytest.mark.asyncio
 async def test_one_run_cannot_have_two_executors(app,source,contract):
-    from repo_code.util import execution_lock
+    from RepoHarness.util import execution_lock
     run=new_run(app,source,contract)
     with execution_lock(app.store.root/'executor_locks'/(run['id']+'.lock')):
         with pytest.raises(RepoError,match='EXECUTOR_ALREADY_ACTIVE'):await app.execute(run['id'])

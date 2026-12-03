@@ -1,7 +1,7 @@
 # RepoHarness v1.5｜历次 Review 修复矩阵与强制反例
 
 > 状态：`DESIGN_REVIEW_V1.5`；均为**架构与协议设计**，并非已实现的软件安全测试结果。  
-> 对应：[01｜总体架构](01_repo-code_Architecture_and_Business.md) · [02｜技术与接口契约](02_repo-code_RSI_Technical_Design.md) · [README](README.md)  
+> 对应：[01｜总体架构](01_RepoHarness_Architecture_and_Business.md) · [02｜技术与接口契约](02_RepoHarness_RSI_Technical_Design.md) · [README](README.md)
 > 本轮评审：**2 P1**（另外继承 v1.4 的 **2 P1 + 4 P2**）。P1 = 相关功能上线前不可遗漏；P2 = 工程契约需补齐，按其依赖阶段阻断完成声明。
 
 ## 0. 第三轮审查：两项 P1 结论与修复范围

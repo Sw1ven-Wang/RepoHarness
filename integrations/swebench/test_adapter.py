@@ -5,11 +5,11 @@ import shutil
 import subprocess
 import pytest
 from adapter import (App,Environment,CostProvider,projected,patch_from_workspace,save)
-from repo_code.models import Assistant,Budget
-from repo_code.providers import ScriptedProvider,OpenAIProvider
-from repo_code.storage import Store
-from repo_code.util import RepoError
-from repo_code.workspace import Workspace
+from RepoHarness.models import Assistant,Budget
+from RepoHarness.providers import ScriptedProvider,OpenAIProvider
+from RepoHarness.storage import Store
+from RepoHarness.util import RepoError
+from RepoHarness.workspace import Workspace
 
 def test_projection_excludes_gold_and_hints():
     row=dict(instance_id='x',repo='r',base_commit='a'*40,problem_statement='public issue',
@@ -85,7 +85,7 @@ async def test_cost_limit_prevents_api_and_failed_usage_settles(tmp_path,monkeyp
 @pytest.mark.asyncio
 @pytest.mark.parametrize('failure',[None,'MODEL_ERROR','BUDGET'])
 async def test_original_runtime_isolated_read_write_process_and_states(tmp_path,failure):
-    env=Environment('repo-code-harbor-controller:2026-10-31','rc-dev-fixture-'+tmp_path.name,activate=False)
+    env=Environment('repoharness-harbor-controller:2026-10-31','rc-dev-fixture-'+tmp_path.name,activate=False)
     try:
         r=await env.exec("python -c \"from pathlib import Path;Path('/testbed/fixture.py').write_text('before\\n')\"")
         assert r.return_code==0
@@ -117,7 +117,7 @@ async def test_original_runtime_isolated_read_write_process_and_states(tmp_path,
 @pytest.mark.parametrize('delete',[False,True])
 async def test_readonly_asset_stays_in_task_and_mutation_is_rejected(tmp_path,delete):
     import hashlib
-    env=Environment('repo-code-harbor-controller:2026-10-31','rc-dev-assets-'+tmp_path.name,activate=False)
+    env=Environment('repoharness-harbor-controller:2026-10-31','rc-dev-assets-'+tmp_path.name,activate=False)
     try:
         r=await env.exec("python -c \"from pathlib import Path;p=Path('/testbed/doc/images/fixture.gif');p.parent.mkdir(parents=True);p.write_bytes(b'asset');Path('/testbed/code.py').write_text('pass\\n')\"")
         assert r.return_code==0

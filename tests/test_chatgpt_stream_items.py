@@ -1,6 +1,6 @@
 """Completed item events are authoritative replay data, after terminal success."""
 import pytest
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 from test_chatgpt_provider import Stream,plan,done,call,TOOLS
 
 def item(block,index=0):return {'type':'response.output_item.done','output_index':index,'item':block}

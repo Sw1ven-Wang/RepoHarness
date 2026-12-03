@@ -1,7 +1,7 @@
 """Current-source evidence equivalence; never wildcard tool parameter matching."""
 import json
 import pytest
-from repo_code.capabilities import CapabilityRouter
+from RepoHarness.capabilities import CapabilityRouter
 from test_elp_experience import initial,learn,approved_fixture
 from test_review_workflow import tool
 

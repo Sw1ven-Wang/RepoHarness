@@ -20,19 +20,19 @@ import pytest
 
 from conftest import new_run, tool
 from test_review_v151 import portable, human_contract, Sink, EOFReader
-from repo_code.acceptance import delivery_verified, freeze_contract
-from repo_code.delivery import Delivery
-from repo_code.evolution import EvolutionEngine
-from repo_code.governance import HoldoutVault, Lineage, DEFAULTS
-from repo_code.knowledge import Knowledge
-from repo_code.maintenance import Maintenance, restore_backup
-from repo_code.mcp import MCPClient
-from repo_code.models import Authority, Check, Contract, Requirement, Evidence, Assistant
-from repo_code.observation import Observer
-from repo_code.providers import ScriptedProvider
-from repo_code.regression import CandidateRegression, validate_g4_report
-from repo_code.storage import Store
-from repo_code.util import Faults, RepoError, digest, uid, release_content_identity
+from RepoHarness.acceptance import delivery_verified, freeze_contract
+from RepoHarness.delivery import Delivery
+from RepoHarness.evolution import EvolutionEngine
+from RepoHarness.governance import HoldoutVault, Lineage, DEFAULTS
+from RepoHarness.knowledge import Knowledge
+from RepoHarness.maintenance import Maintenance, restore_backup
+from RepoHarness.mcp import MCPClient
+from RepoHarness.models import Authority, Check, Contract, Requirement, Evidence, Assistant
+from RepoHarness.observation import Observer
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.regression import CandidateRegression, validate_g4_report
+from RepoHarness.storage import Store
+from RepoHarness.util import Faults, RepoError, digest, uid, release_content_identity
 
 
 def cand(app, changes=None, **kwargs):
@@ -96,9 +96,9 @@ async def test_cross_process_cancel_while_file_writer_waits(portable, source):
     try:
         assert await asyncio.to_thread(reached.wait, 10)
         code = '''import json,sys
-from repo_code.service import RepoCode
-from repo_code.providers import ScriptedProvider
-app=RepoCode(sys.argv[1],ScriptedProvider(),sandbox='local')
+from RepoHarness.service import RepoHarness
+from RepoHarness.providers import ScriptedProvider
+app=RepoHarness(sys.argv[1],ScriptedProvider(),sandbox='local')
 app.runtime.admit(sys.argv[2],'other-process-cancel','CANCEL')
 print(json.dumps({'state':app.runtime.run(sys.argv[2])['state']}))
 '''
@@ -145,7 +145,7 @@ async def test_patch_limit_includes_history_and_move_destination(portable, sourc
     assert receipt['result']['code'] == 'FILE_COUNT_LIMIT'
     assert not app.runtime.workspace(run).path('one.txt').exists()
     # The explicit move counts both source and destination in the same union.
-    from repo_code.workspace import Mutator
+    from RepoHarness.workspace import Mutator
     one = human_contract(max_changed_files=1)
     with pytest.raises(RepoError, match='FILE_COUNT_LIMIT'):
         Mutator(app.runtime.workspace(run), run['id'], one).plan([
@@ -449,8 +449,8 @@ def test_revocation_survives_archive_and_post_revoke_backup(portable,tmp_path):
 
 @pytest.mark.asyncio
 async def test_meta_nested_search_invokes_frozen_python_l1_algorithms(app):
-    from repo_code.meta import MetaEvaluator
-    from repo_code.demo import optimizer_fixture
+    from RepoHarness.meta import MetaEvaluator
+    from RepoHarness.demo import optimizer_fixture
     from test_meta_nested import problem
     source = '''def handle(p):
     op=p['operation']
@@ -484,7 +484,7 @@ async def test_meta_nested_search_invokes_frozen_python_l1_algorithms(app):
 
 
 def test_g4_rejects_incomplete_or_other_release_report(portable):
-    from repo_code.regression import G4_CASES,G4_PROTOCOL,suite_digest
+    from RepoHarness.regression import G4_CASES,G4_PROTOCOL,suite_digest
     a=cand(portable)
     release=portable.releases.get(a.candidate_release_digest)
     report={'protocol':G4_PROTOCOL,'suite_digest':suite_digest(),'tested_release':release.digest,

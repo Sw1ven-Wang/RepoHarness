@@ -10,14 +10,14 @@ import sys
 import time
 from adapter import (ROOT,OUT,Environment,App,CostProvider,prepare_container,
     trusted_baseline,patch_from_workspace,save,projected)
-from repo_code.models import Budget
-from repo_code.providers import ScriptedProvider
-from repo_code.util import RepoError,digest
+from RepoHarness.models import Budget
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.util import RepoError,digest
 from openai import AsyncOpenAI
 from export_policy import load_verified_policy
 from regression_fixtures import prove_additions
 
-LABEL='repo-code-v1.5.1__deepseek-flash'
+LABEL='RepoHarness-v1.5.1__deepseek-flash'
 MODEL={'model':'deepseek-flash','base_url':'https://api.deepseek.com','thinking':'enabled',
     'reasoning_effort':'high','max_tokens':8192,'temperature':'omitted','top_p':'omitted',
     'sdk_max_retries':0,'sdk_timeout_seconds':180,'sdk_version':'3.42.0'}
@@ -168,7 +168,7 @@ async def agent(api_key):
             # PARTIAL is expected without an internal Contract. Preserve all file artifacts.
             if result['state'] in {'NEEDS_RECONCILIATION','CONTROL_PENDING','CANCELLED','WAITING_APPROVAL'}:
                 raise RepoError('ADAPTER_'+result['state'])
-            if result['state']=='BLOCKED':failure={'code':result.get('reason'),'details':'Original repo-code runtime blocked the run; artifacts retained'}
+            if result['state']=='BLOCKED':failure={'code':result.get('reason'),'details':'Original RepoHarness runtime blocked the run; artifacts retained'}
             await app.sandbox.sync(Path(result['workspace']))
             # Keep the trusted source snapshot as baseline; no gold or judge data is read.
             baseline=trusted_baseline(row)
@@ -181,7 +181,7 @@ async def agent(api_key):
         finally:
             if run and app:
                 result=result or app.agent.report(run['id'])
-                save(dest/'repo-code-result.json',result)
+                save(dest/'RepoHarness-result.json',result)
                 save(dest/'trajectory.json',app.store.messages(run['id']))
             if env:await env.stop()
             await client.close()
@@ -189,8 +189,8 @@ async def agent(api_key):
             (dest/'errors.log').write_text(json.dumps(failure,ensure_ascii=False)+'\n' if failure else '')
             usage=[r.get('usage',{}) for r in provider.records]
             record={'instance_id':row['instance_id'],'attempt':1,'status':'ADAPTER_ERROR' if failure else 'COMPLETED',
-                'error':failure,'repo_code_state':result.get('state') if result else None,
-                'repo_code_reason':result.get('reason') if result else None,'base_commit':row['base_commit'],
+                'error':failure,'RepoHarness_state':result.get('state') if result else None,
+                'RepoHarness_reason':result.get('reason') if result else None,'base_commit':row['base_commit'],
                 'release_digest':manifest['release_digest'],'model_calls':len(provider.records),
                 'network_policy':Environment.policy(),
                 'tool_calls':result['budget_used']['tool_calls'] if result else 0,

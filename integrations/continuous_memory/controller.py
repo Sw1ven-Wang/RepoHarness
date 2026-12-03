@@ -3,7 +3,7 @@
 These are trusted-controller helpers, never injected into Solver history.
 Unreached probes and tests for unseen requirements are not model failures.
 """
-from repo_code.util import RepoError
+from RepoHarness.util import RepoError
 
 
 def summarize(task, *, delivered_turns, handed_off_turns, stage_results, probe_results,

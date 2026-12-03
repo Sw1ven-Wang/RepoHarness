@@ -8,7 +8,7 @@
 
 ```python
 import json
-from repo_code.service import RepoHarness
+from RepoHarness.service import RepoHarness
 profile = json.load(open("examples/memory/profile.json", encoding="utf-8"))
 app = RepoHarness(state_root, configured_provider, sandbox="docker",
                image=pinned_task_image, memory_profile=profile)
@@ -28,7 +28,7 @@ CLI 新增 `--memory-profile PATH`、`--thinking enabled|disabled`、`--max-outp
 
 ```powershell
 .venv/Scripts/python.exe scripts/setup_memory_models.py `
-  --models-root E:/Coding/Project_Data/python_data/agent/repoCode/memory-models-v2 `
+  --models-root E:/Coding/Project_Data/python_data/agent/RepoHarness/memory-models-v2 `
   --output examples/memory/encoder-profile.json --build --container-download
 ```
 

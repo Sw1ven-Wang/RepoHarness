@@ -2,8 +2,8 @@
 import json
 from pathlib import Path
 
-from repo_code.acceptance import freeze_contract
-from repo_code.models import Contract,Requirement,Check
+from RepoHarness.acceptance import freeze_contract
+from RepoHarness.models import Contract,Requirement,Check
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -186,7 +186,7 @@ if __name__=='__main__':main()
     goal=('阅读项目sales_summary.py、示例CSV和现有README，修订README.md并新增docs/usage.md，使用中文说明。只允许修改这两个Markdown文件。'
           '准确说明Python 3.11+、仅标准库、无需联网安装依赖、--input/--output参数、输出JSON的rows和total_cents、缺失文件/非法cents退出码2。'
           'README链接docs/usage.md；移除旧的pandas、--csv、HTTP服务和端口说明。docs/usage.md提供两个独立的bash代码块，'
-          '第一个仅一行 python sales_summary.py --help，第二个仅一行 python sales_summary.py --input examples/sales.csv --output /tmp/repo-code-sales.json。'
+          '第一个仅一行 python sales_summary.py --help，第二个仅一行 python sales_summary.py --input examples/sales.csv --output /tmp/RepoHarness-sales.json。'
           '实际运行这两条命令以及现有pytest核对文档，解释示例输出rows=3,total_cents=325；不要改源码、测试和示例数据。')
     docscript=r"""import pathlib,re,shlex,subprocess,sys,json
 readme=pathlib.Path('README.md').read_text(encoding='utf-8');usage=pathlib.Path('docs/usage.md').read_text(encoding='utf-8')
@@ -196,10 +196,10 @@ assert any(ord(c)>127 for c in usage)
 for token in ['pandas','--csv','8000','HTTP']:assert token not in readme+usage,token
 blocks=re.findall(r'```bash\s*\n(.*?)```',usage,re.S);assert len(blocks)==2
 commands=[shlex.split(b.strip()) for b in blocks]
-assert commands==[['python','sales_summary.py','--help'],['python','sales_summary.py','--input','examples/sales.csv','--output','/tmp/repo-code-sales.json']]
+assert commands==[['python','sales_summary.py','--help'],['python','sales_summary.py','--input','examples/sales.csv','--output','/tmp/RepoHarness-sales.json']]
 for command in commands:
  r=subprocess.run(command,capture_output=True,text=True);assert r.returncode==0,r.stderr
-assert json.loads(pathlib.Path('/tmp/repo-code-sales.json').read_text())=={'rows':3,'total_cents':325}
+assert json.loads(pathlib.Path('/tmp/RepoHarness-sales.json').read_text())=={'rows':3,'total_cents':325}
 print('OK')"""
     gooddoc='''# 销售汇总
 Python 3.11+，仅标准库，无需联网安装依赖。输入 --input，输出 --output。
@@ -212,7 +212,7 @@ Python 3.11+，仅标准库，无需安装依赖。
 python sales_summary.py --help
 ```
 ```bash
-python sales_summary.py --input examples/sales.csv --output /tmp/repo-code-sales.json
+python sales_summary.py --input examples/sales.csv --output /tmp/RepoHarness-sales.json
 ```
 --input 指定输入，--output 指定输出。JSON rows=3,total_cents=325。
 缺失文件或非法 cents 时退出码 2。

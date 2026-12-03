@@ -32,7 +32,7 @@ def chatgpt_proxy():
     can miss those settings when the environment contains NO_PROXY alone.
     Explicit standard proxy environment variables retain their native behavior.
     """
-    explicit = os.getenv('REPO_CODE_CHATGPT_PROXY')
+    explicit = os.getenv('REPOHARNESS_CHATGPT_PROXY')
     if explicit is not None:
         if explicit == 'direct':
             return None
@@ -53,7 +53,7 @@ def chatgpt_proxy():
     except ValueError:
         valid = False
     if not valid:
-        raise RepoError('CHATGPT_INVALID_PROXY', 'Use an HTTP/HTTPS proxy URL or REPO_CODE_CHATGPT_PROXY=direct.')
+        raise RepoError('CHATGPT_INVALID_PROXY', 'Use an HTTP/HTTPS proxy URL or REPOHARNESS_CHATGPT_PROXY=direct.')
     return proxy
 
 

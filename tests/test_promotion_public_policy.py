@@ -1,7 +1,7 @@
 import copy,json
 import pytest
-from repo_code.providers import ScriptedProvider
-from repo_code.util import RepoError
+from RepoHarness.providers import ScriptedProvider
+from RepoHarness.util import RepoError
 from test_procedure_promotion import fixture,Runner
 
 @pytest.mark.asyncio

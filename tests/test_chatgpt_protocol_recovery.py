@@ -5,8 +5,8 @@ import json
 from types import SimpleNamespace as NS
 
 import pytest
-from repo_code.chatgpt_provider import ChatGPTPlanProvider
-from repo_code.util import RepoError, ProviderNotDispatched
+from RepoHarness.chatgpt_provider import ChatGPTPlanProvider
+from RepoHarness.util import RepoError, ProviderNotDispatched
 from test_chatgpt_provider import API, Stream, done, plan, TOOLS
 
 
