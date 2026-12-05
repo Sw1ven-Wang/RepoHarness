@@ -13,6 +13,9 @@ from .storage import Store
 from .util import RepoError
 
 
+QUIET_TOOLS = {'read', 'search', 'glob', 'artifact.read', 'memory.read', 'memory.search',
+               'history.search', 'history.expand', 'skill.search'}
+
 HELP = '\n'.join(f'  {cmd:<12}{description}' for cmd, description in COMMANDS.items())
 
 
@@ -73,14 +76,36 @@ class Terminal:
         self.waiting = False
         cursor = self.cursors.get(run_id, 0)
 
+        quiet_count = 0
+
+        def finish_group():
+            nonlocal quiet_count
+            if quiet_count > 1:
+                self.clear_busy()
+                self.end_stream()
+                print(f'  ▸ 另有 {quiet_count - 1} 次读取或检索已折叠 · /history expand 查看')
+            quiet_count = 0
+
         def show_events():
-            nonlocal cursor
+            nonlocal cursor, quiet_count
             while rows := app.store.events(run_id, after=cursor, limit=100):
                 for row in rows:
                     if row['type'] == 'tool.operation_finished':
+                        data = row['data']
+                        tool = data['tool_name']
+                        result = data.get('result') or {}
+                        if tool in QUIET_TOOLS and not result.get('is_error'):
+                            quiet_count += 1
+                            if quiet_count > 1:
+                                continue
+                        else:
+                            finish_group()
                         self.clear_busy()
                         self.end_stream()
-                        print('  ⎿  ' + safe_text(row['data']['tool_name']), flush=True)
+                        label = safe_text(tool)
+                        if result.get('is_error'):
+                            label += ' · 失败：' + safe_text(str(result.get('code') or '工具执行失败'))
+                        print('  ⎿  ' + label, flush=True)
                     elif row['type'] == 'model.completed':
                         self.end_stream()
                 cursor = rows[-1]['sequence']
@@ -105,6 +130,7 @@ class Terminal:
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
             self.end_stream()
+            finish_group()
 
     def show_approval(self, store, result):
         self.pending_key = None

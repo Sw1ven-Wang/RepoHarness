@@ -330,3 +330,31 @@ def test_diff_backgrounds(color, capsys):
         assert '\n context\n' in output
     else:
         assert output == patch
+
+
+@pytest.mark.asyncio
+async def test_live_log_folds_only_successful_inspections(capsys):
+    from types import SimpleNamespace
+    from RepoHarness.cli import parser
+    from RepoHarness.tui import Terminal
+
+    events = []
+    for tool, result in [('read', {}), ('glob', {}), ('search', {}),
+                         ('read', {'is_error': True, 'code': 'NOT_FOUND'}), ('edit', {})]:
+        events.append({'sequence': len(events) + 1, 'type': 'tool.operation_finished',
+                       'data': {'tool_name': tool, 'result': result}})
+
+    async def execute(run_id, expose_control):
+        return {'state': 'WAITING_APPROVAL'}
+
+    def page(run_id, after, limit):
+        return [row for row in events if row['sequence'] > after][:limit]
+
+    terminal = Terminal(parser().parse_args(['tui']))
+    app = SimpleNamespace(execute=execute, store=SimpleNamespace(events=page))
+    assert (await terminal.execute(app, 'run'))['state'] == 'WAITING_APPROVAL'
+    output = capsys.readouterr().out
+    assert '另有 2 次读取或检索已折叠' in output
+    assert '⎿  glob' not in output and '⎿  search' not in output
+    assert '⎿  read · 失败：NOT_FOUND' in output and '⎿  edit' in output
+    assert terminal.cursors['run'] == len(events)
