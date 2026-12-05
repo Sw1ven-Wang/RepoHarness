@@ -1,4 +1,4 @@
-"""Interactive onboarding for OpenAI-compatible model endpoints."""
+"""Interactive onboarding for custom model endpoints."""
 import getpass
 import ipaddress
 from urllib.parse import urlsplit
@@ -27,7 +27,7 @@ async def connect(args):
         from openai import AsyncOpenAI
     except ImportError:
         raise RepoError('SDK_MISSING', '请安装 RepoHarness[models]。') from None
-    print('配置 OpenAI 兼容服务。验证会发送一次简短的模型请求，可能产生费用。Ctrl+C 可退出。')
+    print('配置模型服务。验证会发送一次简短的模型请求，可能产生费用。Ctrl+C 可退出。')
     while True:
         try:
             base = endpoint(input('Base URL（例如 https://api.example.com/v1）：').strip())
@@ -36,19 +36,30 @@ async def connect(args):
             continue
         protocol = args.openai_api
         while not protocol:
-            choice = input('协议：1. Chat Completions（默认）  2. Responses：').strip().lower()
+            choice = input('协议：1. Chat Completions（默认）  2. Responses  3. Anthropic Messages：').strip().lower()
             if choice in {'', '1', 'chat-completions'}:
                 protocol = 'chat-completions'
             elif choice in {'2', 'responses'}:
                 protocol = 'responses'
+            elif choice in {'3', 'anthropic-messages'}:
+                protocol = 'anthropic-messages'
             else:
-                print('请输入 1 或 2。')
+                print('请输入 1、2 或 3。')
         key = getpass.getpass('API Key（隐藏输入，仅用于本次会话）：').strip()
         if not key:
             print('API Key 不能为空。')
             continue
-        client = AsyncOpenAI(api_key=key, base_url=base, timeout=30, max_retries=0,
-                             default_headers={'Accept-Encoding': 'identity'})
+        if protocol == 'anthropic-messages':
+            from anthropic import AsyncAnthropic
+            # The Anthropic SDK adds /v1 to both catalog and message requests.
+            base = base.removesuffix('/v1')
+            client = AsyncAnthropic(api_key=key, auth_token='', base_url=base, timeout=30, max_retries=0)
+            client.auth_token = None  # Send only the key entered for this endpoint.
+            provider_name, openai_api = 'anthropic', None
+        else:
+            client = AsyncOpenAI(api_key=key, base_url=base, timeout=30, max_retries=0,
+                                 default_headers={'Accept-Encoding': 'identity'})
+            provider_name, openai_api = 'openai', protocol
         connected = False
         try:
             model = args.model
@@ -66,14 +77,14 @@ async def connect(args):
                 print('验证需要模型 ID。')
                 continue
             candidate = copy(args)
-            candidate.provider, candidate.openai_api = 'openai', protocol
+            candidate.provider, candidate.openai_api = provider_name, openai_api
             candidate.model, candidate.base_url, candidate.setup_client = model, base, client
             probe = provider(candidate)
             reply = await probe.complete('Reply with OK.', [{'role':'user','content':'OK?'}], [])
             if not reply.text.strip():
                 print('验证失败：服务未返回文本。')
                 continue
-            args.provider, args.openai_api = 'openai', protocol
+            args.provider, args.openai_api = provider_name, openai_api
             args.base_url, args.model, args.setup_client = base, model, client
             connected = True
             print('连接成功，进入 RepoHarness。')

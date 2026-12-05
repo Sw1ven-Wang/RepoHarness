@@ -9,13 +9,13 @@ description = "Local coding agent with evidence-bound delivery and governed targ
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.11"
-dependencies = ["openai>=1.99,<4", "prompt-toolkit>=3.0.43,<4", "wcwidth>=0.2", "pydantic>=2.7,<3", "backports.tarfile>=1.2; python_version < '3.12'"]
+dependencies = ["anthropic>=0.40,<1", "openai>=1.99,<4", "prompt-toolkit>=3.0.43,<4", "wcwidth>=0.2", "pydantic>=2.7,<3", "backports.tarfile>=1.2; python_version < '3.12'"]
 [project.urls]
 Repository = "https://github.com/Sw1ven-Wang/RepoHarness"
 Issues = "https://github.com/Sw1ven-Wang/RepoHarness/issues"
 
 [project.optional-dependencies]
-models = ["anthropic>=0.40,<1"]
+models = []  # Model SDKs are included in the base installation.
 chatgpt = ["openai>=3.42,<4", "httpx>=0.28,<1", "PyJWT[crypto]>=2.8,<3"]
 harbor = ["harbor==0.25.0", "litellm==1.109.0.dev2", "openai==3.42.0"]
 dev = ["pytest>=8,<10", "pytest-asyncio>=0.23,<2", "pytest-cov>=5,<8", "fastapi>=0.115,<1", "httpx>=0.28,<1"]

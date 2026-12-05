@@ -83,3 +83,60 @@ def test_interactive_startup(monkeypatch, argv, wizard):
     with pytest.raises(SystemExit) as result:
         cli.interactive_main()
     assert result.value.code == 0 and seen == [('tui', wizard)]
+
+
+@pytest.mark.asyncio
+async def test_anthropic_messages_setup_and_tool_request(monkeypatch):
+    from anthropic import AsyncAnthropic
+    import anthropic
+
+    args = parser().parse_args(['tui'])
+    answers = iter(['https://gateway.example/proxy/v1', '3', ''])
+    monkeypatch.setattr('builtins.input', lambda _: next(answers))
+    monkeypatch.setattr('getpass.getpass', lambda _: 'gateway-key')
+    monkeypatch.setenv('ANTHROPIC_AUTH_TOKEN', 'unrelated-account')
+    calls = []
+
+    def handle(request):
+        assert request.headers['x-api-key'] == 'gateway-key'
+        assert 'authorization' not in request.headers
+        if request.url.path == '/proxy/v1/models':
+            return httpx.Response(200, json={'data':[{'type':'model','id':'demo','display_name':'Demo'}]})
+        assert request.url.path == '/proxy/v1/messages'
+        body = json.loads(request.content)
+        assert body['stream'] and body['model'] == 'demo'
+        calls.append(body)
+        message = dict(type='message', id='m', model='demo', role='assistant', content=[],
+                       stop_reason=None, usage={'input_tokens':1,'output_tokens':0})
+        block = {'type':'text','text':'OK'}
+        reason = 'end_turn'
+        if body.get('tools'):
+            name = body['tools'][0]['name']
+            assert name == 'file_read'
+            block = {'type':'tool_use','id':'call','name':name,'input':{}}
+            reason = 'tool_use'
+        events = [
+            ('message_start', {'message':message}),
+            ('content_block_start', {'index':0,'content_block':block}),
+            ('content_block_stop', {'index':0}),
+            ('message_delta', {'delta':{'stop_reason':reason},'usage':{'output_tokens':1}}),
+            ('message_stop', {}),
+        ]
+        stream = ''.join(f'event: {kind}\ndata: {json.dumps(dict(type=kind, **fields))}\n\n'
+                         for kind, fields in events)
+        return httpx.Response(200, headers={'content-type':'text/event-stream'}, text=stream)
+
+    def factory(**kwargs):
+        return AsyncAnthropic(**kwargs, http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle)))
+
+    monkeypatch.setattr(anthropic, 'AsyncAnthropic', factory)
+    await connect(args)
+    try:
+        assert args.provider == 'anthropic' and args.openai_api is None
+        model = provider(args)
+        assert model.client is args.setup_client
+        reply = await model.complete('test', [{'role':'user','content':'read'}],
+                                     [{'name':'file.read','description':'read','parameters':{'type':'object'}}])
+        assert reply.tool_calls[0].name == 'file.read' and len(calls) == 2
+    finally:
+        await args.setup_client.close()

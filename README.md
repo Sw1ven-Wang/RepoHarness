@@ -69,7 +69,7 @@ RepoHarness --state-root /absolute/path/to/private-state \
 
 ## 终端交互界面
 
-在交互终端运行 `RepoHarness` 或 `repocode`，按提示输入 OpenAI 兼容服务的 Base URL（例如 `https://api.openai.com/v1`），选择 Chat Completions 或 Responses 协议，输入 API Key，再选择或手动输入模型 ID。程序会发送一次所选协议的流式验证请求，验证成功后进入当前目录的工作区。密钥仅在本次进程内使用。离线回放请用 `RepoHarness --provider scripted tui`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
+在交互终端运行 `RepoHarness` 或 `repocode`，按提示输入 服务的 Base URL（例如 `https://api.openai.com/v1`），选择 Chat Completions、Responses 或 Anthropic Messages 协议，输入 API Key，再选择或手动输入模型 ID。程序会发送一次所选协议的流式验证请求，验证成功后进入当前目录的工作区。Anthropic 官方服务可填 `https://api.anthropic.com`，选择 `3` 后使用原生 `/v1/messages`。密钥仅在本次进程内使用。离线回放请用 `RepoHarness --provider scripted tui`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
 
 ```bash
 RepoHarness --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/to/task

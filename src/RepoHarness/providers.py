@@ -157,6 +157,7 @@ class AnthropicProvider:
             client=AsyncAnthropic(api_key=key,base_url=base_url,timeout=timeout,max_retries=0)
         self.client=client
     async def complete(self,system,messages,tools,on_delta=None):
+        encode,decode=openai_tool_aliases(tools,messages)
         history=[]
         for m in messages:
             if m["role"]=="tool":
@@ -165,11 +166,11 @@ class AnthropicProvider:
                 else:history.append({"role":"user","content":[entry]})
             elif m["role"]=="assistant":
                 blocks=m.get("native_blocks") or ([{"type":"text","text":m["content"]}] if m.get("content") else [])
-                if not m.get("native_blocks"):blocks += [{"type":"tool_use","id":t["id"],"name":t["name"],"input":t["arguments"]} for t in m.get("tool_calls",[])]
+                if not m.get("native_blocks"):blocks += [{"type":"tool_use","id":t["id"],"name":encode[t["name"]],"input":t["arguments"]} for t in m.get("tool_calls",[])]
                 history.append({"role":"assistant","content":blocks})
             else:history.append({"role":"user","content":m["content"]})
         args={"model":self.model,"max_tokens":self.max_tokens,"system":system,"messages":history}
-        if tools:args["tools"]=[{"name":t["name"],"description":t["description"],"input_schema":t["parameters"]} for t in tools]
+        if tools:args["tools"]=[{"name":encode[t["name"]],"description":t["description"],"input_schema":t["parameters"]} for t in tools]
         try:
             async with self.client.messages.stream(**args) as stream:
                 async for text in stream.text_stream:
@@ -177,7 +178,7 @@ class AnthropicProvider:
                 result=await stream.get_final_message()
             if result.stop_reason not in {"end_turn","tool_use","stop_sequence"}:raise RepoError("INCOMPLETE_MODEL_RESPONSE",result.stop_reason)
             blocks=[b.model_dump() if hasattr(b,"model_dump") else vars(b) for b in result.content]
-            calls=[ToolCall(id=b["id"],name=b["name"],arguments=b["input"]) for b in blocks if b["type"]=="tool_use"]
+            calls=[ToolCall(id=b["id"],name=decode.get(b["name"],b["name"]),arguments=b["input"]) for b in blocks if b["type"]=="tool_use"]
             return Assistant(text="".join(b["text"] for b in blocks if b["type"]=="text"),tool_calls=calls,usage=result.usage.model_dump(),stop_reason=result.stop_reason,native_blocks=blocks)
         except RepoError:raise
         except Exception as exc:raise RepoError("MODEL_ERROR",redact(str(exc))[:500]) from None
