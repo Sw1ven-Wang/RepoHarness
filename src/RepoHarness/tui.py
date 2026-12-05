@@ -482,11 +482,13 @@ class Terminal:
             print('工作区没有变更。')
             return
         for line in safe_text(patch).splitlines():
-            if self.color and line.startswith(('+', '-', '@@')):
-                shade = '32' if line.startswith('+') else '31' if line.startswith('-') else '36'
-                print(f'\033[{shade}m{line}\033[0m')
-            else:
-                print(line)
+            if self.color:
+                if line.startswith(('--- a/', '+++ b/', '@@')):
+                    line = f'\033[36m{line}\033[0m'
+                elif line.startswith(('+', '-')):
+                    background = 22 if line.startswith('+') else 52
+                    line = f'\033[97;48;5;{background}m{line}\033[K\033[0m'
+            print(line)
 
     @staticmethod
     def list_runs(rows):

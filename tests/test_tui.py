@@ -311,3 +311,22 @@ async def test_recent_sessions_history_pages_and_tool_details(tmp_path, capsys):
     await term.submit('Latest activity', dispatch)
     await term.submit('/sessions', dispatch)
     assert term.session_ids[0] == first
+
+
+@pytest.mark.parametrize('color', [True, False])
+def test_diff_backgrounds(color, capsys):
+    from RepoHarness.cli import parser
+    from RepoHarness.tui import Terminal
+
+    terminal = Terminal(parser().parse_args(['tui']))
+    terminal.color = color
+    patch = '--- a/test\n+++ b/test\n@@ -1,2 +1,2 @@\n context\n-old\n+new\n'
+    terminal.show_diff(patch)
+    output = capsys.readouterr().out
+    if color:
+        assert '\033[97;48;5;52m-old\033[K\033[0m\n' in output
+        assert '\033[97;48;5;22m+new\033[K\033[0m\n' in output
+        assert '\033[36m+++ b/test\033[0m\n' in output
+        assert '\n context\n' in output
+    else:
+        assert output == patch
