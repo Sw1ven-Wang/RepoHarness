@@ -140,3 +140,63 @@ async def test_anthropic_messages_setup_and_tool_request(monkeypatch):
         assert reply.tool_calls[0].name == 'file.read' and len(calls) == 2
     finally:
         await args.setup_client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('protocol', ['chat-completions', 'responses'])
+async def test_custom_endpoint_tool_result_round_trip(protocol, tmp_path):
+    document = tmp_path / 'README.md'
+    document.write_text('Install with pip.', encoding='utf-8')
+    tool = {'name': 'file.read', 'description': 'Read a file',
+            'parameters': {'type': 'object', 'properties': {'path': {'type': 'string'}}}}
+    arguments = json.dumps({'path': document.name})
+    history = [{'role': 'user', 'content': 'Read README.md.'}]
+    requests = []
+
+    def handle(request):
+        body = json.loads(request.content)
+        requests.append(body)
+        first = len(requests) == 1
+        if protocol == 'chat-completions':
+            assert request.url.path == '/v1/chat/completions'
+            assert body['tools'][0]['function']['name'] == 'file_read'
+            if first:
+                function = {'name': 'file_read', 'arguments': arguments}
+                delta = {'tool_calls': [{'index': 0, 'id': 'c1', 'type': 'function', 'function': function}]}
+            else:
+                previous, result = body['messages'][-2:]
+                assert previous['tool_calls'][0]['id'] == result['tool_call_id'] == 'c1'
+                assert result['role'] == 'tool'
+                delta = {'content': result['content']}
+            event = {'choices': [{'index': 0, 'delta': delta, 'finish_reason': 'tool_calls' if first else 'stop'}]}
+        else:
+            assert request.url.path == '/v1/responses'
+            assert body['tools'][0]['name'] == 'file_read'
+            if first:
+                item = {'type': 'function_call', 'name': 'file_read', 'call_id': 'c1', 'arguments': arguments}
+            else:
+                previous, result = body['input'][-2:]
+                assert previous['call_id'] == result['call_id'] == 'c1'
+                assert result['type'] == 'function_call_output'
+                item = {'type': 'message', 'role': 'assistant',
+                        'content': [{'type': 'output_text', 'text': result['output']}]}
+            event = {'type': 'response.completed', 'response': {'status': 'completed', 'output': [item]}}
+        return httpx.Response(200, headers={'content-type': 'text/event-stream'},
+                              text=f'data: {json.dumps(event)}\n\ndata: [DONE]\n\n')
+
+    args = parser().parse_args(['--provider', 'openai', '--base-url', 'https://test.invalid/v1',
+                                '--model', 'fixture', '--openai-api', protocol, 'tui'])
+    async with openai.AsyncOpenAI(api_key='fixture', base_url=args.base_url, max_retries=0,
+                                  http_client=httpx.AsyncClient(transport=httpx.MockTransport(handle))) as client:
+        args.setup_client = client
+        model = provider(args)
+        reply = await model.complete('Use the supplied tool.', history, [tool])
+        call, = reply.tool_calls
+        assert (call.name, call.arguments) == ('file.read', {'path': document.name})
+        history.extend([{'role': 'assistant', 'content': reply.text, 'tool_calls': [call.model_dump()],
+                         'native_blocks': reply.native_blocks},
+                        {'role': 'tool', 'tool_call_id': call.id,
+                         'content': (tmp_path / call.arguments['path']).read_text(encoding='utf-8')}])
+        final = await model.complete('Use the supplied tool.', history, [tool])
+        assert final.text == 'Install with pip.' and not final.tool_calls
+        assert len(requests) == 2
