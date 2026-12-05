@@ -16,9 +16,16 @@ def test_invalid_endpoint(url):
 
 
 @pytest.mark.asyncio
-async def test_setup_retries_then_reuses_verified_client(monkeypatch, capsys):
-    args = parser().parse_args(['tui'])
-    prompts = iter(['http://localhost:8000/v1', 'test-model'] * 2)
+@pytest.mark.parametrize('protocol,choice,path', [
+    ('chat-completions', '', '/v1/chat/completions'),
+    ('responses', '2', '/v1/responses'),
+    ('responses', None, '/v1/responses'),
+])
+async def test_setup_retries_then_reuses_verified_client(monkeypatch, capsys, protocol, choice, path):
+    options = ['--openai-api', protocol] if choice is None else []
+    args = parser().parse_args([*options, 'tui'])
+    answers = [] if choice is None else [choice]
+    prompts = iter(['http://localhost:8000/v1', *answers, 'test-model'] * 2)
     keys = iter(['rejected-secret', 'accepted-secret'])
     monkeypatch.setattr('builtins.input', lambda _: next(prompts))
     monkeypatch.setattr('getpass.getpass', lambda _: next(keys))
@@ -28,13 +35,17 @@ async def test_setup_retries_then_reuses_verified_client(monkeypatch, capsys):
     def handle(request):
         if request.url.path == '/v1/models':
             return httpx.Response(404)
-        assert request.url.path == '/v1/chat/completions'
+        assert request.url.path == path
         if request.headers['authorization'] == 'Bearer rejected-secret':
             return httpx.Response(401, json={'error': {'message': 'rejected-secret'}})
         assert request.headers['authorization'] == 'Bearer accepted-secret'
         payload = json.loads(request.content)
         assert payload['model'] == 'test-model' and payload['stream']
         data = {'choices': [{'index': 0, 'delta': {'content': 'OK'}, 'finish_reason': 'stop'}]}
+        if protocol == 'responses':
+            assert payload['input'] and payload['store'] is False
+            message = {'type':'message','role':'assistant','content':[{'type':'output_text','text':'OK'}]}
+            data = {'type':'response.completed','response':{'id':'resp_test','status':'completed','output':[message]}}
         return httpx.Response(200, headers={'Content-Type': 'text/event-stream'},
                               text='data: '+json.dumps(data)+'\n\ndata: [DONE]\n\n')
 
@@ -48,7 +59,7 @@ async def test_setup_retries_then_reuses_verified_client(monkeypatch, capsys):
     try:
         assert clients[0].is_closed()
         assert provider(args).client is clients[1]
-        assert args.model == 'test-model' and args.openai_api == 'chat-completions'
+        assert args.model == 'test-model' and args.openai_api == protocol
         output = capsys.readouterr().out
         assert '401' in output and 'secret' not in output
     finally:

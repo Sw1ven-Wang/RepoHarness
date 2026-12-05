@@ -1,9 +1,11 @@
-"""Interactive onboarding for OpenAI-compatible Chat Completions endpoints."""
+"""Interactive onboarding for OpenAI-compatible model endpoints."""
 import getpass
 import ipaddress
 from urllib.parse import urlsplit
 
-from .providers import OpenAIProvider
+from copy import copy
+
+from .cli import provider
 from .util import RepoError
 
 
@@ -25,13 +27,22 @@ async def connect(args):
         from openai import AsyncOpenAI
     except ImportError:
         raise RepoError('SDK_MISSING', '请安装 RepoHarness[models]。') from None
-    print('配置 OpenAI 兼容服务（Chat Completions）。验证会发送一次简短的模型请求，可能产生费用。Ctrl+C 可退出。')
+    print('配置 OpenAI 兼容服务。验证会发送一次简短的模型请求，可能产生费用。Ctrl+C 可退出。')
     while True:
         try:
             base = endpoint(input('Base URL（例如 https://api.example.com/v1）：').strip())
         except ValueError:
             print('请输入 HTTPS API 根地址；本机服务也可使用 HTTP。地址不能包含账号、密码、查询参数或片段。')
             continue
+        protocol = args.openai_api
+        while not protocol:
+            choice = input('协议：1. Chat Completions（默认）  2. Responses：').strip().lower()
+            if choice in {'', '1', 'chat-completions'}:
+                protocol = 'chat-completions'
+            elif choice in {'2', 'responses'}:
+                protocol = 'responses'
+            else:
+                print('请输入 1 或 2。')
         key = getpass.getpass('API Key（隐藏输入，仅用于本次会话）：').strip()
         if not key:
             print('API Key 不能为空。')
@@ -54,12 +65,15 @@ async def connect(args):
             if not model:
                 print('验证需要模型 ID。')
                 continue
-            probe = OpenAIProvider(model, base_url=base, client=client)
+            candidate = copy(args)
+            candidate.provider, candidate.openai_api = 'openai', protocol
+            candidate.model, candidate.base_url, candidate.setup_client = model, base, client
+            probe = provider(candidate)
             reply = await probe.complete('Reply with OK.', [{'role':'user','content':'OK?'}], [])
             if not reply.text.strip():
                 print('验证失败：服务未返回文本。')
                 continue
-            args.provider, args.openai_api = 'openai', 'chat-completions'
+            args.provider, args.openai_api = 'openai', protocol
             args.base_url, args.model, args.setup_client = base, model, client
             connected = True
             print('连接成功，进入 RepoHarness。')

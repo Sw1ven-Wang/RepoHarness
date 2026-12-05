@@ -9,7 +9,7 @@ description = "Local coding agent with evidence-bound delivery and governed targ
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.11"
-dependencies = ["openai>=1.50,<4", "prompt-toolkit>=3.0.43,<4", "wcwidth>=0.2", "pydantic>=2.7,<3", "backports.tarfile>=1.2; python_version < '3.12'"]
+dependencies = ["openai>=1.99,<4", "prompt-toolkit>=3.0.43,<4", "wcwidth>=0.2", "pydantic>=2.7,<3", "backports.tarfile>=1.2; python_version < '3.12'"]
 [project.urls]
 Repository = "https://github.com/Sw1ven-Wang/RepoHarness"
 Issues = "https://github.com/Sw1ven-Wang/RepoHarness/issues"
