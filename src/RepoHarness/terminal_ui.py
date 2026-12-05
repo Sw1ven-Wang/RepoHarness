@@ -78,18 +78,15 @@ def welcome(args, columns, accent):
         left = max(28, inner // 2)
         right = inner - left - 3
         rows = [
-            ('         ┏━━━┳━━━┓', ''),
-            ('        ╱   ╱   ╱┃', '开始工作'),
-            (' ╲ ╱   ┏━━━┳━━━┓ ┃   ╲ ╱', '输入目标，或用 /sessions 切换会话'),
-            ('  ◉    ┃ ●   ● ┃ ┃    ◉', '/history 折叠历史  ·  /diff 查看改动'),
-            ('  ┗━━◉━┫       ┣━╋━◉━━┛', ''),
-            ('       ┗━━━━━━━┛╱', ''),
+            ('  ▗▄▄▖', '开始工作'),
+            ('▙ ▌▪▪▐ ▟', '输入目标，或用 /sessions 切换会话'),
+            ('▝▀▙▄▄▟▀▘', '/history 折叠历史  ·  /diff 查看改动'),
             (model, ''),
             (path, '? 快捷帮助'),
         ]
         for index, (label, hint) in enumerate(rows):
             label = fit(label, left)
-            if index < 6:
+            if index < 3:
                 label = accent(label)
             print(accent('│') + ' ' + label + accent(' │ ') + fit(hint, right) + ' ' + accent('│'))
     else:
