@@ -40,6 +40,8 @@ def provider(args):
     if getattr(args,'reasoning_effort',None):
         if args.provider not in {'openai','deepseek'}:raise RepoError('REASONING_EFFORT_REQUIRES_OPENAI')
         options['reasoning_effort']=args.reasoning_effort
+    if getattr(args,'setup_client',None) is not None:
+        options['client']=args.setup_client
     if args.api_key_env:options['api_key_env']=args.api_key_env
     if args.provider in {'openai','deepseek'}:
         if getattr(args,'thinking',None):options['thinking']=args.thinking
@@ -146,6 +148,16 @@ def parser():
 async def dispatch(args, *, output=output, terminal=None):
     if args.command=='tui':
         from .tui import Terminal
+        if getattr(args,'setup_provider',False):
+            from .provider_setup import connect
+            try:
+                await connect(args)
+                return await Terminal(args).interact(dispatch)
+            except EOFError:
+                raise RepoError('SETUP_CANCELLED','已取消 Provider 配置。') from None
+            finally:
+                if getattr(args,'setup_client',None) is not None:
+                    await args.setup_client.close()
         return await Terminal(args).interact(dispatch)
     if args.command=='auth':
         from .chatgpt_auth import ChatGPTAuth
@@ -429,7 +441,12 @@ def interactive_main():
     main(sys.argv[1:] or ['tui'])
 
 def main(argv=None):
-    args=parser().parse_args(argv)
+    cli=parser()
+    cli.set_defaults(provider=None)
+    args=cli.parse_args(argv)
+    args.setup_provider=(args.command=='tui' and args.provider is None and args.script is None
+                         and sys.stdin.isatty() and sys.stdout.isatty())
+    args.provider=args.provider or 'scripted'
     try:code=asyncio.run(dispatch(args))
     except KeyboardInterrupt:code=130
     except (RepoError,ValueError,OSError) as exc:

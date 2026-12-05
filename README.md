@@ -69,7 +69,7 @@ RepoHarness --state-root /absolute/path/to/private-state \
 
 ## 终端交互界面
 
-安装后运行 `RepoHarness` 或 `RepoHarness tui` 即可打开终端，默认工作区为当前目录。默认 Provider 是用于离线回放的 `scripted`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
+在交互终端运行 `RepoHarness` 或 `repocode`，按提示输入 OpenAI 兼容服务的 Base URL 和 API Key，再选择或手动输入模型 ID。程序会发送一次简短的流式 Chat Completions 请求，验证成功后进入当前目录的工作区。密钥仅在本次进程内使用。离线回放请用 `RepoHarness --provider scripted tui`。使用已配置的模型时，将 Provider 和模型参数放在 `tui` 前面，例如：
 
 ```bash
 RepoHarness --provider openai --model "$MODEL_ID" tui --workspace /absolute/path/to/task
