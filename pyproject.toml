@@ -17,15 +17,9 @@ Issues = "https://github.com/Sw1ven-Wang/RepoHarness/issues"
 [project.optional-dependencies]
 models = []  # Model SDKs are included in the base installation.
 chatgpt = ["openai>=3.42,<4", "httpx>=0.28,<1", "PyJWT[crypto]>=2.8,<3"]
-harbor = ["harbor==0.25.0", "litellm==1.109.0.dev2", "openai==3.42.0"]
-dev = ["pytest>=8,<10", "pytest-asyncio>=0.23,<2", "pytest-cov>=5,<8", "fastapi>=0.115,<1", "httpx>=0.28,<1"]
 [project.scripts]
 repocode = "RepoHarness.cli:interactive_main"
 RepoHarness = "RepoHarness.cli:interactive_main"
 [tool.setuptools.packages.find]
 where = ["src"]
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["src"]
-asyncio_mode = "auto"
-markers = ["isolation: requires Linux root chroot or Docker", "docker_backend: requires an explicit Docker daemon and pinned image", "windows_host: requires Windows host file APIs", "live: explicitly paid external model integration"]
+include = ["RepoHarness", "RepoHarness.*"]

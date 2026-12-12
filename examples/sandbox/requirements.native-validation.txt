@@ -1,6 +1,0 @@
-# Offline real-SDK protocol and signed OAuth fixture tests; no live credentials.
-openai==3.42.0
-PyJWT[crypto]==2.15.1
-prompt-toolkit>=3.0.43,<4
-wcwidth>=0.2
-anthropic>=0.40,<1

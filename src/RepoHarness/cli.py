@@ -146,7 +146,6 @@ def parser():
     me=ess.add_parser('enable-meta');me.add_argument('--reviewer',required=True);me.add_argument('--acknowledge-research-risk',action='store_true')
     suite=sub.add_parser('suite-register');suite.add_argument('path',type=Path);suite.add_argument('--role',choices=['dev','promotion','final','meta_dev','meta_promotion','meta_final'],required=True);suite.add_argument('--name',required=True);suite.add_argument('--family')
     serv=sub.add_parser('serve');serv.add_argument('--port',type=int,default=0);serv.add_argument('--run-id',required=True)
-    de=sub.add_parser('demo');de.add_argument('--output',type=Path,required=True)
     ma=sub.add_parser('maintenance');ma.add_argument('action',choices=['inspect','backup','restore','prune']);ma.add_argument('--destination',type=Path);ma.add_argument('--apply',action='store_true');ma.add_argument('--source',type=Path)
     return p
 
@@ -212,9 +211,6 @@ async def dispatch(args, *, output=output, terminal=None):
         from .maintenance import restore_backup
         if not args.source:raise RepoError('BACKUP_SOURCE_REQUIRED')
         output(restore_backup(args.source,args.state_root));return 0
-    if args.command=='demo':
-        from .demo import run_demo
-        output(await run_demo(args.state_root,args.output,args.sandbox,args.image));return 0
     continuing = terminal and args.command in {'attach', 'resume', 'turn', 'resolve_approval'}
     saved = None
     if continuing or args.command in {'resume', 'successor'}:

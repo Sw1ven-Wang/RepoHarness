@@ -7,7 +7,8 @@ from pathlib import Path
 import subprocess
 import urllib.request
 
-ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = Path(__file__).resolve().parent
+PYTHON_IMAGE = "python@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df"
 MODELS = {"embedding": "intfloat/multilingual-e5-small", "reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"}
 
 
@@ -24,7 +25,7 @@ def main():
         subprocess.run(["docker","run","--rm","--entrypoint","python","--mount",
             f"type=bind,source={args.models_root.resolve()},target=/models","--mount",
             f"type=bind,source={Path(__file__).resolve()},target=/app/scripts/setup_memory_models.py,readonly",
-            "repoharness-native-validation:1.5.1","/app/scripts/setup_memory_models.py","--models-root","/models","--output","/models/unused.json","--download-only"],check=True)
+            PYTHON_IMAGE,"/app/scripts/setup_memory_models.py","--models-root","/models","--output","/models/unused.json","--download-only"],check=True)
         revisions=json.loads((args.models_root/"model-revisions.json").read_text())
     for kind, model in ([] if args.container_download else MODELS.items()):
         with urllib.request.urlopen("https://huggingface.co/api/models/"+model, timeout=30) as response:
@@ -53,7 +54,7 @@ def main():
         return
     if args.build:
         subprocess.run(["docker", "build", "--pull=false", "-t", "repoharness-memory-worker:2.0",
-                        "-f", str(ROOT/"examples/sandbox/Dockerfile.memory-worker"), str(ROOT/"examples/sandbox")], check=True)
+                        "-f", str(SCRIPTS/"Dockerfile.memory-worker"), str(SCRIPTS)], check=True)
     image = json.loads(subprocess.check_output(["docker", "image", "inspect", "repoharness-memory-worker:2.0", "--format", "{{json .RepoDigests}}"], text=True))[0]
     files = {p.relative_to(args.models_root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
              for p in sorted(args.models_root.rglob("*")) if p.is_file()}

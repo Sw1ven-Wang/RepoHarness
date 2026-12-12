@@ -1,2 +1,2 @@
-# Preserve snapshot hashes and exact newline fixtures on every platform.
+# Preserve file contents and line endings across platforms.
 * -text whitespace=cr-at-eol
