@@ -179,7 +179,7 @@ class CapabilityRouter:
             if hit.get('view')=='REFERENCE_ONLY':reference_hits.add(ref)
             contracts.append(ref);guidance.append({'contract_ref':ref,**_guidance_view(contract),
                 'authority':specs[hit['id']].get('reuse_authority','ADVISORY_ONLY')})
-        already={ref for offer in self.store.values('capability_offer') if offer['run_id']==run_id for ref in offer['contract_refs']}
+        already={ref for offer in self.store.run_objects('capability_offer',run_id) for ref in offer['contract_refs']}
         guidance=[g for g in guidance if g['contract_ref'] not in already]
         # If two selected contracts prescribe different steps for the same triggers,
         # block the offer rather than asking the model to arbitrate authority.
@@ -213,8 +213,8 @@ class CapabilityRouter:
         from .capability_binding import authorized
         from .util import canonical
         run=self.owner.runtime.run(run_id)
-        offer=next((o for o in self.store.values('capability_offer') if o['run_id']==run_id
-                    and o['control_epoch']==run['control_epoch'] and ref in o['contract_refs']),None)
+        offer=next((o for o in self.store.run_objects('capability_offer',run_id)
+                    if o['control_epoch']==run['control_epoch'] and ref in o['contract_refs']),None)
         authorized(self,run,offer,ref)
         contract=self.store.get('capability_contract',ref)
         if not contract or digest(contract)!=ref:raise RepoError('CAPABILITY_ROUTE_MISMATCH')
@@ -248,8 +248,8 @@ class CapabilityRouter:
             raise RepoError('CAPABILITY_ROUTE_MISMATCH')
         eligible=set(route.get('considered_contract_refs',[]))
         seen=set();pending=[]
-        for offer in self.store.values('capability_offer'):
-            if offer['run_id']!=run_id or not offer.get('offered'):continue
+        for offer in self.store.run_objects('capability_offer',run_id):
+            if not offer.get('offered'):continue
             for ref in offer['contract_refs']:
                 if ref not in eligible or ref in seen:continue
                 contract=self.store.get('capability_contract',ref)
@@ -300,7 +300,7 @@ class CapabilityRouter:
         contract=self.store.get('capability_contract',contract_ref)
         if not contract:raise RepoError('CAPABILITY_CONTRACT_MISSING')
         self.experiences.get(contract['skill_id'],contract['revision'])
-        run=self.owner.runtime.run(run_id);events=self.store.events(run_id,trusted=True,limit=10000)
+        run=self.owner.runtime.run(run_id)
         if run['data']['visibility']!='DEV':raise RepoError('CAPABILITY_TRACE_DENIED')
         offer=self.store.get('capability_offer',route_id) if route_id else None
         if offer and (offer['run_id']!=run_id or contract_ref not in offer['contract_refs']):raise RepoError('CAPABILITY_OFFER_MISMATCH')
@@ -316,7 +316,7 @@ class CapabilityRouter:
         operations=[{'event_id':e['event_id'],'sequence':e['sequence'],'tool':e['data'].get('tool_name'),
             'operation_id':e['data'].get('operation_id'),
             'exit_code':(e['data'].get('result') or {}).get('exit_code')}
-            for e in events if e['type']=='tool.operation_finished']
+            for e in self.store.trusted_run_events(run_id, ('tool.operation_finished',))]
         bindings=[];used_operations=set();cursor=max(offer['offer_sequence'] if offer else 0,binding_sequence)
         if offer and contract.get('step_tools') and not portable_missing:
             with contextlib.closing(self.store.connect()) as c:

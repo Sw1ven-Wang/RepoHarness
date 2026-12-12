@@ -27,6 +27,29 @@ class ProviderNotDispatched(RepoError):
         self.provider_details={'dispatch_status':'NOT_DISPATCHED','stage':'host_admission'}
 
 
+def display_token_counts(usage) -> tuple[int | None, int | None] | None:
+    """Report missing sides separately, discarding contradictory or invalid records."""
+    if not isinstance(usage, dict):
+        return None
+    counts = []
+    for keys in (("input_tokens", "prompt_tokens"), ("output_tokens", "completion_tokens")):
+        values = [usage[key] for key in keys if key in usage]
+        if any(type(v) is not int or v < 0 or v != values[0] for v in values):
+            return None
+        counts.append(values[0] if values else None)
+    if counts == [None, None]:
+        return None
+    return counts[0], counts[1]
+
+
+def reported_token_counts(usage) -> tuple[int, int] | None:
+    """Only a complete, consistent provider usage pair can settle a reservation."""
+    counts = display_token_counts(usage)
+    if counts is None or counts[0] is None or counts[1] is None:
+        return None
+    return counts[0], counts[1]
+
+
 def canonical(value: Any) -> bytes:
     if hasattr(value, "model_dump"):
         value = value.model_dump(mode="json")
@@ -47,6 +70,15 @@ def digest(value: Any) -> str:
 
 def uid(prefix="") -> str:
     return prefix + uuid.uuid4().hex
+
+
+def reserved_name(name: str) -> bool:
+    """Use the Windows reserved-name rule available on this Python version."""
+    if os.name != "nt":
+        return False
+    if hasattr(os.path, "isreserved"):
+        return os.path.isreserved(name)
+    return Path(name).is_reserved()
 
 
 def now() -> float:

@@ -77,7 +77,7 @@ class LiveProjection:
         if not owned or owned.get('run_id') != run_id or owned.get('artifact') != ref:
             raise RepoError('LIVE_COMPACT_SOURCE_DENIED')
         from .governance import Lineage
-        if any(self.store.get('revocation', root, c) for root in {ref, *Lineage(self.store).ancestors(ref, c)}):
+        if Lineage.has_revocation([ref], c):
             raise RepoError('LIVE_COMPACT_SOURCE_REVOKED')
         return self.store.read_blob(ref)
 
@@ -361,16 +361,16 @@ class LiveProjection:
     def source_access(self, run_id, records, c):
         """Use raw lineage for views, archives and dispatch, including restores."""
         from .governance import Lineage
+        roots = {run_id}
         for row in records:
-            roots={run_id,'message:'+row['id'],digest(row['data'])}
+            roots.update(('message:'+row['id'],digest(row['data'])))
             if row['data']['role']=='tool':
                 try:body=json.loads(row['data'].get('content',''))
                 except (TypeError,ValueError):body={}
                 if isinstance(body,dict):
                     roots.update(body[k] for k in ('artifact','result_artifact','source_artifact','output_snapshot') if isinstance(body.get(k),str))
-            for root in roots:
-                if any(self.store.get('revocation',r,c) for r in {root,*Lineage(self.store).ancestors(root,c)}):
-                    raise RepoError('LIVE_COMPACT_SOURCE_REVOKED')
+        if Lineage.has_revocation(roots, c):
+            raise RepoError('LIVE_COMPACT_SOURCE_REVOKED')
         if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_control'").fetchone():
             if c.execute("SELECT 1 FROM memory_control WHERE id='restore_fence'").fetchone():
                 raise RepoError('REVOCATION_SYNC_REQUIRED')

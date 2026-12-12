@@ -149,6 +149,35 @@ class ResponsesProtocol:
         return result
 
     async def complete(self, system, messages, tools, on_delta=None, *, json_mode=False):
+        if not getattr(self, 'interactive_reconnect', False):
+            return await self._complete_once(system, messages, tools, on_delta, json_mode=json_mode)
+        import sys
+        for attempt in range(3):
+            # Nothing from a failed response may reach the UI or tool dispatcher.
+            chunks = []
+            try:
+                result = await self._complete_once(system, messages, tools,
+                    chunks.append if on_delta else None, json_mode=json_mode)
+            except RepoError as exc:
+                details = getattr(exc, 'provider_details', {})
+                details['connection_retries'] = attempt
+                if (details.get('terminal_event') or self.last_usage or
+                    details.get('error_type') not in {'APIConnectionError', 'APITimeoutError',
+                        'ReadError', 'ReadTimeout', 'RemoteProtocolError'}):
+                    raise
+                if attempt == 2:
+                    print('模型连接中断，已重试 2 次。', file=sys.stderr)
+                    raise
+                delay = 2 ** attempt
+                print(f'模型连接中断，{delay} 秒后重试（{attempt+1}/2）。', file=sys.stderr)
+                await asyncio.sleep(delay)
+                continue
+            self.last_response_info['connection_retries'] = attempt
+            for chunk in chunks:
+                on_delta(chunk)
+            return result
+
+    async def _complete_once(self, system, messages, tools, on_delta=None, *, json_mode=False):
         self.last_usage, self.last_response_info = {}, {}
         request, decode = self.build_request(system, messages, tools, json_mode=json_mode)
         client = stream = iterator = None
@@ -182,6 +211,8 @@ class ResponsesProtocol:
                     terminal = data
                     self.last_response_info.update(response_id=response.get('id'),
                                                    status=response.get('status'), terminal_event=kind)
+                    if kind in {'response.completed', 'response.incomplete'}:
+                        break
                 if kind == 'response.failed' or kind == 'error':
                     error = response.get('error') or data
                     exc = Exception()

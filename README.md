@@ -26,8 +26,8 @@ L2  元优化器 → 有界 L1 搜索 → 独立质量与发布门禁
 ```
 
 - 工具包括文件检索、版本绑定编辑、批量 patch、进程和受控 MCP；副作用由 Host 管理。
-- **记忆检索**：通过 `--memory-profile` 启用 Memory 2.1，按 Token 预算检索和重排与当前任务相关的证据。
-- **长程上下文**：Live Compact 将已完成的工具操作压缩为带来源引用的记录，支持增量请求投影与原文回取。[配置与使用](docs/MEMORY.md)
+- **记忆检索**。CLI 和终端的新任务默认启用 Memory 2.1 词法检索。用 `--memory-profile` 选择自行部署的混合检索和重排模型。
+- **长程上下文**。默认启用 Live Compact v2，按预算压缩已完成的工具操作并保留原文引用。用 `/report` 查看最近一次请求使用的记忆条数和压缩情况。[配置与使用](docs/MEMORY.md)
 - L1 经验有来源、适用条件、证据引用、撤销与应用回执；草案保存不等于激活。
 - `skill.bind` 将抽象能力绑定到当前任务已经读取的文件与验证命令。
 - 会话级经验复用与永久 Release 分开；保留独立验证和 G3/G4/G4b 门禁。
@@ -48,6 +48,8 @@ RepoHarness --help
 ```
 
 `scripted` 只需核心依赖。使用可选订阅 Provider 时另装 `.[chatgpt]`，按 [Provider 配置](docs/CHATGPT_PROVIDER.md) 独立授权；不会读取或分发别人的登录凭据。
+
+已使用 ChatGPT 登录本机 Codex CLI 时，可单独运行[订阅连通性与 Docker 验收测试](docs/CHATGPT_PROVIDER.md#本机-codex-订阅测试)。这项测试只发送固定的公开练习，消耗订阅额度，离线测试不会自动调用。
 
 本项目提供 Agent/harness 源码，不包含 GPT、DeepSeek 等基础模型权重，也不附带账号、Token 或本机测试数据。少量教学示例和原有单元测试 fixture 保留；SWE-bench 等真实评测数据、Gold Patch、隐藏测试和实验集合须独立准备。
 
@@ -98,8 +100,8 @@ RepoHarness --sandbox local --provider anthropic --model "$MODEL_ID" --search-pr
 ```bash
 python -m pip install -e '.[dev,chatgpt]'
 python scripts/check_distribution.py
-# 普通开发检查；Windows 的 native 隔离项会跳过，不能作为完整验收。
-python -m pytest -p asyncio tests -q
+# 普通离线开发检查。Windows 的 Linux native 隔离项会跳过。
+python -m pytest tests -q -m "not live and not docker_backend"
 # 独立 Linux 环境内的完整 native 验证：
 sudo .venv/bin/python scripts/validate.py --suite native --timeout-seconds 3000
 ```

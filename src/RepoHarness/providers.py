@@ -53,6 +53,27 @@ def openai_messages(messages,name_map=None):
         else:result.append({"role":m["role"],"content":m["content"]})
     return result
 
+async def open_model_stream(owner, create, request):
+    """Retry only stream setup. Never replay stream events or tool execution."""
+    if not getattr(owner, 'interactive_reconnect', False):
+        return await create(**request)
+    import asyncio
+    import sys
+    from openai import APIConnectionError
+
+    for attempt in range(3):
+        try:
+            return await create(**request)
+        except APIConnectionError:
+            if attempt == 2:
+                print("模型连接失败，已用完 2 次重连机会。", file=sys.stderr)
+                raise
+            delay = 2 ** attempt
+            print(f"模型连接失败，{delay} 秒后重连（{attempt + 1}/2）。", file=sys.stderr)
+            await asyncio.sleep(delay)
+            owner.last_response_info['connection_retries'] = attempt + 1
+
+
 class OpenAIProvider:
     supports_json_mode=True
     def __init__(self,model,base_url=None,api_key_env="OPENAI_API_KEY",client=None,timeout=60,reasoning_effort=None,thinking=None,max_tokens=None,temperature=None):
@@ -94,7 +115,7 @@ class OpenAIProvider:
         request,decode=self.build_request(system,messages,tools,json_mode=json_mode)
         text=[];reasoning=[];reasoning_seen=False;calls={};usage={};reason=None;stream=None
         try:
-            stream=await self.client.chat.completions.create(**request)
+            stream=await open_model_stream(self, self.client.chat.completions.create, request)
             async for chunk in stream:
                 u=getattr(chunk,"usage",None)
                 if u:
@@ -116,8 +137,8 @@ class OpenAIProvider:
                     if tc.function:
                         if tc.function.name:item["name"]+=tc.function.name
                         if tc.function.arguments:item["arguments"]+=tc.function.arguments
-            self.last_response_info={'finish_reason':reason,'text_chars':sum(map(len,text)),
-                                     'tool_argument_chars':sum(len(c['arguments']) for c in calls.values()),'tool_count':len(calls)}
+            self.last_response_info.update(finish_reason=reason, text_chars=sum(map(len,text)),
+                tool_argument_chars=sum(len(c['arguments']) for c in calls.values()), tool_count=len(calls))
             if reason=='length':
                 # A truncated tool call is never parsed, admitted or executed.
                 # Return usage so the Host can reject it and request smaller work.
@@ -156,7 +177,8 @@ class AnthropicProvider:
             if not key:raise RepoError("API_KEY_MISSING",api_key_env)
             client=AsyncAnthropic(api_key=key,base_url=base_url,timeout=timeout,max_retries=0)
         self.client=client
-    async def complete(self,system,messages,tools,on_delta=None):
+    def build_request(self,system,messages,tools):
+        """Use the same native message envelope for budgeting and dispatch."""
         encode,decode=openai_tool_aliases(tools,messages)
         history=[]
         for m in messages:
@@ -171,6 +193,10 @@ class AnthropicProvider:
             else:history.append({"role":"user","content":m["content"]})
         args={"model":self.model,"max_tokens":self.max_tokens,"system":system,"messages":history}
         if tools:args["tools"]=[{"name":encode[t["name"]],"description":t["description"],"input_schema":t["parameters"]} for t in tools]
+        return args, decode
+
+    async def complete(self,system,messages,tools,on_delta=None):
+        args, decode = self.build_request(system, messages, tools)
         try:
             async with self.client.messages.stream(**args) as stream:
                 async for text in stream.text_stream:

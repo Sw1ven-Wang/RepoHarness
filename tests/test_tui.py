@@ -26,7 +26,7 @@ def test_interactive_turns_and_diff(tmp_path):
        capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     for expected in ('⎿  create', '+hello', '● Created', '● Second',
-                     'WAITING_USER', 'PARTIAL'):
+                     'WAITING_USER', 'PARTIAL', 'Memory 2.1', 'live-experimental-v2', '任务 Token 预算', '500,000'):
         assert expected in result.stdout
     store = Store(state)
     turns = [row for row in store.events() if row['type'] == 'conversation.waiting_user']
@@ -237,7 +237,7 @@ async def test_reopen_legacy_with_live_defaults_and_approve(tmp_path):
     script.write_text(json.dumps([{'tool_calls': [{'id': 'create', 'name': 'create',
                                    'arguments': {'path': 'note', 'content': 'ok'}}]}]))
     common = ['--script', str(script), '--state-root', str(tmp_path / 'state'), '--sandbox', 'local']
-    old = Terminal(parser().parse_args(common + ['tui', '--workspace', str(project)]))
+    old = Terminal(parser().parse_args(common + ['--memory-v1', 'tui', '--workspace', str(project)]))
     await old.submit('Create note', dispatch)
     rid = old.current
     script.write_text(json.dumps([{'text': 'Created'}, {'text': 'Continued'}, {'text': 'New run'}]))

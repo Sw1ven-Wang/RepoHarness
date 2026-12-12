@@ -3,7 +3,7 @@ from dataclasses import dataclass,asdict
 import json
 import math
 from ..context import estimate_tokens,input_token_scale
-from ..util import RepoError,digest,canonical
+from ..util import RepoError,digest,canonical,reported_token_counts
 
 
 @dataclass(frozen=True)
@@ -83,10 +83,10 @@ class ContextBudgetCoordinator:
         A real completed-window or output-limit violation remains a hard error.
         Feedback can only tighten later estimates within this provider/Run.
         """
-        inputs=usage.get('prompt_tokens',usage.get('input_tokens'))
-        outputs=usage.get('completion_tokens',usage.get('output_tokens'))
-        if any(isinstance(v,bool) or not isinstance(v,int) or v<0 for v in (inputs,outputs)):
+        counts = reported_token_counts(usage)
+        if counts is None:
             return {'usage_known':False,'status':'USAGE_UNKNOWN','hard_violation':False}
+        inputs, outputs = counts
         status=('HARD_WINDOW_EXCEEDED' if inputs+outputs>self.window else
                 'OUTPUT_LIMIT_EXCEEDED' if outputs>self.reserve else
                 'RESERVE_SHORTFALL' if inputs+self.reserve>self.window else

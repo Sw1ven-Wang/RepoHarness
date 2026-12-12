@@ -11,9 +11,9 @@ class MemoryJobs:
         with self.repo.store.tx() as c:
             existing = self.repo.get("memory_jobs", key, c)
             if existing: return existing
-            rows = c.execute("SELECT data FROM memory_jobs").fetchall()
-            import json
-            if sum(json.loads(r[0])["state"] in {"QUEUED", "RUNNING"} for r in rows) >= self.max_jobs:
+            active = c.execute("""SELECT count(*) FROM memory_jobs
+                                  WHERE json_extract(data,'$.state') IN ('QUEUED','RUNNING')""").fetchone()[0]
+            if active >= self.max_jobs:
                 raise RepoError("MEMORY_QUEUE_FULL")
             row = {"id": key, "scope": scope, "run_id": run_id, "prefix": prefix, "profile": profile_digest,
                    "trigger": trigger, "state": "QUEUED", "attempts": 0, "lease_until": 0,"fence":fence}
@@ -24,9 +24,10 @@ class MemoryJobs:
         with self.repo.store.tx() as c:
             row = self.repo.get("memory_jobs", key, c)
             if row is None or row["state"] in {"DONE", "CANCELLED", "REJECTED"}: return None
-            import json
-            others = [json.loads(r[0]) for r in c.execute("SELECT data FROM memory_jobs")]
-            if any(r["scope"] == row["scope"] and r["state"] == "RUNNING" and r["lease_until"] > now() for r in others): return None
+            if c.execute("""SELECT 1 FROM memory_jobs WHERE json_extract(data,'$.state')='RUNNING'
+                            AND json_extract(data,'$.scope')=? AND json_extract(data,'$.lease_until')>? LIMIT 1""",
+                         (row['scope'], now())).fetchone():
+                return None
             row.update(state="RUNNING", lease_until=now()+120, token=uid("job-owner-"), attempts=row["attempts"]+1)
             self.repo.put("memory_jobs", key, row, c, False)
             return row
@@ -37,6 +38,14 @@ class MemoryJobs:
             raise RepoError("MEMORY_JOB_LEASE_LOST")
         current.update(state="DONE", outputs=outputs, lease_until=0)
         self.repo.put("memory_jobs", job["id"], current, c, False)
+
+    def reject(self, job, code, c):
+        """Release a failed extraction without cancelling a replacement worker."""
+        current = self.repo.get("memory_jobs", job["id"], c)
+        if (current and current["state"] == "RUNNING" and current.get("token") == job["token"]
+                and current["lease_until"] >= now()):
+            current.update(state="REJECTED", error_code=code, lease_until=0)
+            self.repo.put("memory_jobs", job["id"], current, c, False)
 
     def cancel(self, key):
         with self.repo.store.tx() as c:

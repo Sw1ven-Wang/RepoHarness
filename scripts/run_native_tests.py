@@ -108,8 +108,8 @@ def inside(selection,timeout_seconds=1800):
     if nodes is not None:accepted &= counts['cases']==len(nodes)
     report={'suite':'selected-native' if nodes else 'native-core','accepted':bool(accepted),'returncode':code,
             'seconds':round(time.monotonic()-started,3),'counts':counts,'command':command,
-            'excluded_test_files':[], 'excluded_backend_marker':None if nodes else 'docker_backend',
-            'note':'Docker-backend tests are a separate backend suite; no Docker socket is available here.'}
+            'excluded_test_files':[], 'excluded_backend_marker':None if nodes else 'docker_backend or windows_host or live',
+            'note':'The native offline suite excludes Docker, Windows host and live tests.'}
     write(destination/'summary.json',report);print(json.dumps(report,ensure_ascii=False),flush=True)
     return 0 if accepted else 1
 

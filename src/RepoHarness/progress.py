@@ -168,7 +168,7 @@ def runtime_feedback(store, runtime, run, provider=None, *, ledger=None):
     elif run['data']['manifest'].get('memory_schema_version')==2:
         memory=getattr(runtime,'memory',None)
         if memory:
-            rows=[x for x in memory.repo.values('memory_budget') if x['run_id']==run['id']]
+            rows=memory.repo.run_values('memory_budget',run['id'])
             charged=sum(x['charged_tokens'] for x in rows);limit=memory.profile.total_token_budget
             budget['cumulative_tokens']={'limit':limit,'charged_including_unknown_reserves':charged,
                 'remaining':max(0,limit-charged) if limit is not None else None,

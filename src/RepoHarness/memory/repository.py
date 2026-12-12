@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-from ..util import RepoError, canonical, digest, now
+from ..util import RepoError, canonical, digest, now, reported_token_counts
 from ..governance import Lineage
 
 TABLES = {"memory_versions", "memory_relations", "summary_nodes", "working_state_versions",
@@ -21,6 +21,12 @@ class MemoryRepository:
         with store.tx() as c:
             for table in sorted(TABLES):
                 c.execute(f"CREATE TABLE IF NOT EXISTS {table}(id TEXT PRIMARY KEY,data TEXT NOT NULL)")
+            for table in ("memory_budget", "retrieval_traces"):
+                c.execute(f"CREATE INDEX IF NOT EXISTS {table}_run ON {table}(json_extract(data,'$.run_id'),id)")
+            c.execute("""CREATE INDEX IF NOT EXISTS memory_jobs_state_scope ON memory_jobs(
+                          json_extract(data,'$.state'),json_extract(data,'$.scope'),json_extract(data,'$.lease_until'))""")
+            c.execute("""CREATE INDEX IF NOT EXISTS memory_index_builds ON memory_control(json_extract(data,'$.index'),id)
+                         WHERE json_extract(data,'$.index_build')=1""")
             c.execute("INSERT OR IGNORE INTO meta VALUES('memory_schema','2')")
             if c.execute("SELECT value FROM meta WHERE key='memory_schema'").fetchone()[0] != "2":
                 raise RepoError("UNSUPPORTED_MEMORY_SCHEMA")
@@ -52,6 +58,19 @@ class MemoryRepository:
         with contextlib.closing(self.store.connect()) as c:
             return [json.loads(r[0]) for r in c.execute(f"SELECT data FROM {table} ORDER BY id")]
 
+    def run_values(self, table, run_id):
+        if table not in {"memory_budget", "retrieval_traces"}:
+            raise RepoError("MEMORY_TABLE_DENIED")
+        with contextlib.closing(self.store.connect()) as c:
+            rows = c.execute(f"SELECT data FROM {table} WHERE json_extract(data,'$.run_id')=? ORDER BY id", (run_id,))
+            return [json.loads(row[0]) for row in rows]
+
+    def index_build_records(self, index):
+        with contextlib.closing(self.store.connect()) as c:
+            rows = c.execute("""SELECT data FROM memory_control WHERE json_extract(data,'$.index_build')=1
+                                AND json_extract(data,'$.index')=? ORDER BY id""", (index,))
+            return [json.loads(row[0]) for row in rows]
+
     def epoch(self, c=None):
         return self.get("memory_control", "revocation", c, {"epoch": 0})["epoch"]
 
@@ -60,9 +79,8 @@ class MemoryRepository:
         c = c or self.store.connect()
         try:
             if self.get("memory_control", "restore_fence", c): raise RepoError("REVOCATION_SYNC_REQUIRED")
-            for root in roots:
-                for parent in {root, *Lineage(self.store).ancestors(root, c)}:
-                    if self.store.get("revocation", parent, c): raise RepoError("MEMORY_SOURCE_REVOKED")
+            if Lineage.has_revocation(roots, c):
+                raise RepoError("MEMORY_SOURCE_REVOKED")
         finally:
             if own: c.close()
 
@@ -96,12 +114,15 @@ class MemoryRepository:
         from ..util import uid
         key = uid("reservation-")
         with self.store.tx() as c:
-            rows = [json.loads(r[0]) for r in c.execute("SELECT data FROM memory_budget")]
-            rows = [r for r in rows if r["run_id"] == run_id]
-            if call_limit is not None and sum(r["purpose"] != "main" for r in rows) >= call_limit and purpose != "main":
+            auxiliary, charged = c.execute("""
+                SELECT count(*) FILTER (WHERE json_extract(data,'$.purpose') != 'main'),
+                       coalesce(sum(json_extract(data,'$.charged_tokens')),0)
+                FROM memory_budget WHERE json_extract(data,'$.run_id')=?
+            """, (run_id,)).fetchone()
+            if call_limit is not None and auxiliary >= call_limit and purpose != "main":
                 raise RepoError("MEMORY_AUXILIARY_BUDGET")
             reserved = estimated + output
-            if token_limit is not None and sum(r["charged_tokens"] for r in rows) + reserved > token_limit: raise RepoError("MEMORY_TOKEN_BUDGET")
+            if token_limit is not None and charged + reserved > token_limit: raise RepoError("MEMORY_TOKEN_BUDGET")
             self.put("memory_budget", key, {"id": key, "run_id": run_id, "purpose": purpose,
                      "estimated_input": estimated, "reserved_output": output, "charged_tokens": reserved,
                      "state": "RESERVED", "usage": {}, "started": now()}, c)
@@ -111,12 +132,10 @@ class MemoryRepository:
         with self.store.tx() as c:
             row = self.get("memory_budget", key, c)
             if row["state"] != "RESERVED": raise RepoError("BUDGET_ALREADY_SETTLED")
-            inputs = usage.get("input_tokens", usage.get("prompt_tokens"))
-            outputs = usage.get("output_tokens", usage.get("completion_tokens"))
-            known = isinstance(inputs, int) and isinstance(outputs, int)
+            counts = reported_token_counts(usage)
             # reasoning_tokens is a completion subfield, never added again.
-            row.update(state="SETTLED" if known else "USAGE_UNKNOWN", usage=usage, seconds=seconds)
-            if known: row["charged_tokens"] = inputs + outputs
+            row.update(state="SETTLED" if counts is not None else "USAGE_UNKNOWN", usage=usage, seconds=seconds)
+            if counts is not None: row["charged_tokens"] = sum(counts)
             self.put("memory_budget", key, row, c, False)
 
     def not_dispatched(self,key,reason):

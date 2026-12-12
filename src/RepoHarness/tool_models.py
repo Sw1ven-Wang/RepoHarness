@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 from pydantic import BaseModel,ConfigDict,Field,field_validator,model_validator
 class Args(BaseModel):model_config=ConfigDict(extra="forbid")
 class Read(Args):
@@ -113,4 +113,10 @@ SCHEMAS['skill.bind']=(SkillBind,'Bind an offered portable capability to current
 READ_TOOLS.add('skill.bind')
 SCHEMAS['benchmark.self_test']=(BenchmarkTest,'Run the current admitted benchmark stage tests in the trusted external grader. Diagnostic only; never stage acceptance. No network, future task, test source or reference solution is exposed.')
 SCHEMAS['web.search']=(WebSearch,'Search the public internet using a standalone public query. Cite the returned source URLs. Never include credentials or private workspace content in queries.')
-def definitions(names=None):return [{"name":n,"description":d,"parameters":s.model_json_schema()} for n,(s,d) in SCHEMAS.items() if (names is None and n != "web.search") or (names is not None and n in names)]
+class HostTransfer(Args):
+    action: Literal["copy", "move", "export"]
+    source: str = Field(description="Absolute host workspace filename, prior successful destination in this run, or user-tracked file. For export only, use a task-relative filename.")
+    destination: str = Field(description="Absolute Windows destination including filename, in an existing directory.")
+
+SCHEMAS["host.transfer"]=(HostTransfer,"Request single-operation approval to copy or move a host workspace file, or export a task-copy file to a Windows drive. Move removes the host original after verification. Never overwrites.")
+def definitions(names=None):return [{"name":n,"description":d,"parameters":s.model_json_schema()} for n,(s,d) in SCHEMAS.items() if (names is None and n not in {"web.search","host.transfer"}) or (names is not None and n in names)]

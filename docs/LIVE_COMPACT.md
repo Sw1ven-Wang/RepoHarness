@@ -1,8 +1,29 @@
-# Live Context Projection (experimental)
+# Live Context Projection
+
+## Live Compact v2 for new coding tasks
+
+New CLI and terminal tasks select `live-experimental-v2` with Memory 2.1.
+The Host creates a new projection from the original closed turns when the
+history reaches 75% of its available budget. The target is 60%. A checkpoint
+is written only when the replacement reduces the serialized history.
+The built-in profile preserves native reasoning, all tool IDs and user turns.
+It keeps the three most recent tool groups and three most recent replies.
+Older standalone plain-text replies can be represented by assistant-role
+previews with a reference to their original text. Signed or opaque fields
+are never shortened. Successful recent file reads may have a request-only
+preview after the original receipt and its references are verified.
+
+The protocol checks cover paired chat calls, string reasoning, recognized
+Responses blocks and Anthropic text/tool_use groups with matching calls.
+Unknown native envelopes stop rebasing. The Host checks the complete
+serialized request including optional retrieved evidence before dispatch.
+See [memory settings](MEMORY.md) for overrides and resume behavior.
+
+## Earlier local-cut mode
 
 `--context-compaction live-experimental` enables a deterministic projection over
-completed history. The default is `legacy`; each Run records its mode/profile
-and refuses resume with a different value.
+completed history. Each Run records its mode and profile and refuses resume
+with a different value. The settings and protocol matrix below apply to this mode.
 
 Eligible old completed read/search/process groups are represented in provider
 requests by a short card. The latest three complete tool groups, user turns and

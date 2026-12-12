@@ -38,3 +38,4 @@ tokens.json
 *.vhdx
 *.safetensors
 *.gguf
+/repocode.local.ini*

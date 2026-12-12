@@ -1,4 +1,5 @@
 from __future__ import annotations
+import contextlib
 import json
 import math
 from .util import RepoError, canonical, digest
@@ -52,6 +53,31 @@ def known_responses_group(group):
     return calls == [call['id'] for call in first.get('tool_calls', [])]
 
 
+def known_anthropic_group(group):
+    """Only plain text and matching tool_use blocks permit tool-body previews."""
+    first = group[0]
+    blocks = first.get('native_blocks')
+    if first.get('role') != 'assistant' or not isinstance(blocks, list) or not blocks:
+        return False
+    from .live_compact import protocol_supported
+    from .providers import openai_tool_aliases
+    if not protocol_supported([{**first, 'native_blocks': []}, *group[1:]]):
+        return False
+    calls = first.get('tool_calls', [])
+    aliases, _ = openai_tool_aliases([], [first])
+    expected = [(call['id'], aliases[call['name']], call['arguments']) for call in calls]
+    native = []
+    for block in blocks:
+        if not isinstance(block, dict):
+            return False
+        if block.get('type') == 'text' and isinstance(block.get('text'), str):
+            continue
+        if block.get('type') != 'tool_use':
+            return False
+        native.append((block.get('id'), block.get('name'), block.get('input')))
+    return native == expected
+
+
 def mandatory_native_group(group):
     # Native reasoning cannot be replaced by a semantic archive summary in
     # either arm. Owned tool bodies may still use _bounded_group projections.
@@ -89,9 +115,12 @@ class ContextEngine:
         Unarchived/unknown protocol fields remain mandatory. Raw history and
         versioned observations are never replaced by these display projections.
         """
-        if any(m.get('native_blocks') for m in group) and not (
-                getattr(self.provider, 'wire_protocol', None) == 'responses' and known_responses_group(group)):
-            return group
+        if any(m.get('native_blocks') for m in group):
+            from .providers import AnthropicProvider
+            responses = getattr(self.provider, 'wire_protocol', None) == 'responses' and known_responses_group(group)
+            anthropic = isinstance(self.provider, AnthropicProvider) and known_anthropic_group(group)
+            if not (responses or anthropic):
+                return group
         projected=[];count=sum(m['role']=='tool' for m in group)
         limit=max(32,allowance//max(1,count)-200)
         for message in group:
@@ -220,7 +249,8 @@ class ContextEngine:
             view_live=LiveProjection(self.store,self.runtime);view_records=view_live.snapshot(run_id)
             view_fence=view_live.fence(run_id)
             if digest([r['data'] for r in view_records])!=digest([m for g in raw_groups for m in g]):raise RepoError('REQUEST_PROJECTION_STALE')
-            with self.store.connect() as c:view_live.source_access(run_id,view_records,c)
+            with contextlib.closing(self.store.connect()) as c:
+                view_live.source_access(run_id,view_records,c)
             from .live_compact import indexed_groups
             source_rows_by_group={id(g):rows for g,(_,_,rows) in zip(raw_groups,indexed_groups(view_records))}
             for i,(_,_,rows) in enumerate(indexed_groups(view_records)):

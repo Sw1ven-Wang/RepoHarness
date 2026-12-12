@@ -76,6 +76,21 @@ class Lineage:
             for p in parents:
                 if p==child or child in self.ancestors(p,c):raise RepoError("LINEAGE_CYCLE")
                 c.execute("INSERT OR IGNORE INTO lineage VALUES(?,?)",(child,p))
+    @staticmethod
+    def has_revocation(roots, c):
+        """Check the transitive closure once, including every starting node."""
+        if not c.execute("SELECT 1 FROM objects WHERE kind='revocation' LIMIT 1").fetchone():
+            return False
+        return c.execute("""
+            WITH RECURSIVE sources(id) AS (
+                SELECT value FROM json_each(?)
+                UNION
+                SELECT lineage.parent FROM lineage JOIN sources ON lineage.child=sources.id
+            )
+            SELECT 1 FROM sources JOIN objects ON objects.id=sources.id
+            WHERE objects.kind='revocation' LIMIT 1
+        """, (json.dumps(list(roots)),)).fetchone() is not None
+
     def ancestors(self,item,c=None):
         own=c is None;c=c or self.store.connect();seen=set();todo=[item]
         try:

@@ -40,6 +40,17 @@ Windows 的认证与订阅推理会使用当前用户已启用的系统 HTTP/HTT
 
 可以用 `REPOHARNESS_AUTH_ROOT` 环境变量设置固定凭据位置；显式 `--auth-root` 优先。都没有设置时，默认是 `--state-root` 同级的 `.RepoHarness-auth`。不同账号使用不同 auth-root，避免覆盖已注册账号。
 
+## 本机 Codex 订阅测试
+
+此项可选检查使用已通过 ChatGPT 登录的本机 [Codex CLI 非交互模式](https://developers.openai.com/codex/noninteractive/)，需要本地已有按摘要固定的 Docker 镜像。它会使用一次 Codex 生成请求，可能消耗订阅额度。请在安装本项目后从仓库根目录执行。
+
+```powershell
+codex login status
+python scripts/codex_subscription_smoke.py --use-subscription --image 'YOUR_IMAGE@sha256:YOUR_64_HEX_DIGEST'
+```
+
+脚本仅发送固定的 `answer() -> 42` 练习。Codex 在独立临时目录以只读、临时会话模式返回结构化源码。RepoHarness 通过自己的工具创建 `main.py`，随后由固定步骤发起 Docker 语法与行为验收。成功时输出 `SUCCEEDED` 和 `VERIFIED`。脚本不读取 Codex 的登录文件，不向 Codex 传递实际项目或对话。此检查仅覆盖固定生成与交付流程，无法证明 `chatgpt-plan` 已独立授权，也不衡量多轮模型能力。
+
 ## 运行与切换
 
 将 `ACCOUNT_MODEL_SLUG` 换为上一条 `models` 返回的模型 slug；将 workspace 和 image 换为自己的任务与固定摘要镜像。每个实验使用新的 state-root。

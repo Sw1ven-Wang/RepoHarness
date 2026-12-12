@@ -14,6 +14,10 @@ from .util import canonical, digest, private_dir, atomic_write, RepoError, now, 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS objects(kind TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(kind,id));
+CREATE INDEX IF NOT EXISTS objects_by_run ON objects(kind,json_extract(data,'$.run_id'))
+    WHERE kind IN ('projection_closed_turn','capability_offer');
+CREATE INDEX IF NOT EXISTS epochs_by_run ON objects(json_extract(data,'$.body.run_id'),json_extract(data,'$.state'))
+    WHERE kind='projection_epoch';
 CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,active_run_id TEXT,revision INTEGER NOT NULL,total_calls INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY,task_id TEXT NOT NULL,state TEXT NOT NULL,revision INTEGER NOT NULL,control_epoch INTEGER NOT NULL,writer_epoch INTEGER NOT NULL,cancel_requested INTEGER NOT NULL DEFAULT 0,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events(sequence INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT UNIQUE,run_id TEXT,type TEXT NOT NULL,visibility TEXT NOT NULL,data TEXT NOT NULL,created REAL NOT NULL);
@@ -22,6 +26,7 @@ CREATE TABLE IF NOT EXISTS control(id TEXT PRIMARY KEY,run_id TEXT NOT NULL,kind
 CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY,op_key TEXT NOT NULL UNIQUE,run_id TEXT NOT NULL,state TEXT NOT NULL,semantics TEXT NOT NULL,request TEXT NOT NULL,result TEXT,approved_epoch INTEGER,created REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS operations_run ON operations(run_id,state);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,run_id TEXT NOT NULL,operation_id TEXT UNIQUE,data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS messages_run ON messages(run_id,id);
 CREATE TABLE IF NOT EXISTS deliveries(run_id TEXT PRIMARY KEY,id TEXT UNIQUE,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT,event_sequence INTEGER UNIQUE,kind TEXT NOT NULL,data TEXT NOT NULL,delivered INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS active_release(scope TEXT PRIMARY KEY,revision INTEGER NOT NULL,digest TEXT NOT NULL);
@@ -148,6 +153,15 @@ class Store:
         with contextlib.closing(self.connect()) as c:
             return [json.loads(r[0]) for r in c.execute("SELECT data FROM objects WHERE kind=? ORDER BY rowid", (kind,))]
 
+    def run_objects(self, kind, run_id):
+        """Fetch only the current Run's ordered offers or closed turns."""
+        if kind not in {'projection_closed_turn', 'capability_offer'}:
+            raise ValueError("unexpected run object kind")
+        with contextlib.closing(self.connect()) as c:
+            rows = c.execute("""SELECT data FROM objects WHERE kind IN ('projection_closed_turn','capability_offer')
+                                AND kind=? AND json_extract(data,'$.run_id')=? ORDER BY rowid""", (kind,run_id))
+            return [json.loads(r[0]) for r in rows]
+
     def blob(self, data: bytes | str) -> str:
         if isinstance(data, str): data = data.encode()
         if len(data) > 32*1024*1024: raise RepoError("ARTIFACT_TOO_LARGE")
@@ -185,6 +199,30 @@ class Store:
         sql += " ORDER BY sequence LIMIT ?"; args.append(min(limit,10000))
         with contextlib.closing(self.connect()) as c:
             return [{**dict(r),"data":json.loads(r["data"])} for r in c.execute(sql,args)]
+
+    def trusted_run_events(self, run_id, types, *, newest_first=False, limit=None, tool=None):
+        """Stream matching Host facts in one read snapshot, including non-DEV events.
+
+        Internal consumers must not rely on the bounded public events page.
+        """
+        if not types:
+            return
+        sql = "SELECT * FROM events WHERE run_id=? AND type IN (" + ",".join("?" for _ in types) + ")"
+        args = [run_id, *types]
+        if tool is not None:
+            sql += " AND json_extract(data,'$.tool_name')=?"
+            args.append(tool)
+        sql += " ORDER BY sequence DESC" if newest_first else " ORDER BY sequence"
+        if limit is not None:
+            sql += " LIMIT ?"
+            args.append(limit)
+        with contextlib.closing(self.connect()) as conn:
+            for row in conn.execute(sql, args):
+                yield {**dict(row), "data": json.loads(row["data"])}
+
+    def latest_run_event(self, run_id, types):
+        with contextlib.closing(self.trusted_run_events(run_id, types, newest_first=True, limit=1)) as rows:
+            return next(rows, None)
 
     def append_message(self, run_id, data, operation_id=None, c=None):
         def op(db):

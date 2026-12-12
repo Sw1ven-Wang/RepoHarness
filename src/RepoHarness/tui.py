@@ -165,8 +165,26 @@ class Terminal:
         print(self.accent(safe_text(item['state'])), safe_text(item['run_id']))
         if item.get('reason'):
             print('原因 ·', safe_text(item['reason']))
+        if context := item.get('context'):
+            mode = context['compaction']
+            compact = '关闭' if mode == 'legacy' else mode
+            print(f"Memory {context['memory_revision'] or '版本未知'} · {context['retrieval_mode'] or '尚未检索'} · "
+                  f"上次请求引用 {context['last_request_memory_hits']} 条记忆 · Live Compact {compact}")
+            if context.get('epoch_generation') is not None:
+                saved = context.get('history_tokens_saved_estimate') or 0
+                print(f"压缩版本 {context['epoch_generation']} · 上次请求估算节省 {saved:,} 个历史 Token")
+            cost = item.get('memory_cost', {})
+            if 'total_token_budget' in cost and 'charged_tokens' in cost:
+                total = cost['total_token_budget']
+                limit = f"{total:,}" if total is not None else '不限'
+                note = '' if cost.get('usage_complete') else '（含未确认用量的预留）'
+                print(f"任务 Token 预算 · 已计入 {cost['charged_tokens']:,} / {limit}{note}")
         usage = item['usage']
-        if usage['usage_available']:
+        if usage.get('usage_complete') is False:
+            def token_label(key):
+                return '未报告' if key in usage.get('unreported', ()) else f"{usage[key]:,}"
+            print(f"Token（部分上报）· 输入 {token_label('input_tokens')}  输出 {token_label('output_tokens')}")
+        elif usage['usage_available']:
             print(f"Token · 输入 {usage['input_tokens']:,}  输出 {usage['output_tokens']:,}")
         print('工作区 ·', safe_text(item['workspace']))
 
@@ -451,6 +469,9 @@ class Terminal:
                 print('请先输入 /approve 或 /deny，或用 /new 开始新任务。')
                 return
             args.command = 'turn' if self.waiting else 'run'
+            root = str(getattr(args, 'workspace', '') or '')
+            if root and line.lower().startswith(root.lower() + ' '):
+                line = '在当前任务副本根目录用相对路径操作，导出由用户完成。' + line[len(root):]
             args.run_id, args.goal = self.current, line
         else:
             command, *params = line.split()
@@ -488,6 +509,9 @@ class Terminal:
                 args.allow_file = command == '/allow-file'
             elif command == '/finish' and not params and self.waiting:
                 args.command, args.run_id = 'finish', self.current
+            elif command == '/save-new' and len(params) == 1 and self.current and not self.pending_key:
+                args.command, args.run_id, args.filename = 'save-new', self.current, params[0]
+                renderer = print
             elif command in {'/resume', '/report', '/diff'} and len(params) <= 1:
                 args.command = command[1:]
                 args.run_id = params[0] if params else self.current

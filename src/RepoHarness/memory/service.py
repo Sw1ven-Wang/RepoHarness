@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import time
 import hashlib
@@ -36,11 +37,15 @@ class MemoryService:
         self.profile=self.profile.model_copy(update={'implementation_digest':implementation})
         with store.tx() as c:
             from ..models import TERMINAL
-            for row in c.execute('SELECT state,data FROM runs'):
-                data=json.loads(row['data'])
-                if data['manifest'].get('memory_schema_version')!=2 and row['state'] not in TERMINAL|{'INTERRUPTED','NEEDS_RECONCILIATION','BLOCKED'}:
-                    raise RepoError('MEMORY_UPGRADE_REQUIRES_STOPPED_LEGACY_RUNS')
-            c.execute('PRAGMA user_version=17')
+            stopped = sorted(TERMINAL | {'INTERRUPTED', 'NEEDS_RECONCILIATION', 'BLOCKED'})
+            placeholders = ','.join('?' for _ in stopped)
+            if c.execute(f"""SELECT 1 FROM runs WHERE state NOT IN ({placeholders})
+                    AND json_extract(data,'$.manifest.memory_schema_version') IS NOT 2 LIMIT 1""", stopped).fetchone():
+                raise RepoError('MEMORY_UPGRADE_REQUIRES_STOPPED_LEGACY_RUNS',
+                                'MEMORY_UPGRADE_REQUIRES_STOPPED_LEGACY_RUNS: 请先结束旧版任务，'
+                                '或用独立的 --state-root 启动 Memory 2.1。')
+            if c.execute('PRAGMA user_version').fetchone()[0] != 17:
+                c.execute('PRAGMA user_version=17')
         self.repo = MemoryRepository(store)
         self.owns_encoder=encoder is None
         self.encoder = encoder if encoder is not None else (LocalEncoder(self.profile.encoder) if self.profile.mode == "hybrid_semantic_strict" else None)
@@ -231,7 +236,7 @@ class MemoryService:
         selection=memory_policy or {}
         count=selection.get('top_k',6);tokens=selection.get('token_budget',self.profile.evidence_tokens)
         if isinstance(count,bool) or not isinstance(count,int) or isinstance(tokens,bool) or not isinstance(tokens,int):raise RepoError('INVALID_MEMORY_POLICY')
-        count=min(10,max(0,count));tokens=min(self.profile.evidence_tokens,max(100,tokens))
+        count=min(10,max(0,count));tokens=min(self.profile.evidence_tokens,max(0,tokens))
         self.runtime.check_wall(run_id,"prepare")
         hits, trace_id = await self.search(run_id,limit=count,token_budget=tokens,
                                            prepared=(state_key,state,records,versions))
@@ -631,17 +636,82 @@ class MemoryService:
         reserve=max(self.profile.reserve_tokens,policy.get('reserve_tokens',0),getattr(self.provider,'max_tokens',None) or 0)
         coord=ContextBudgetCoordinator(self.provider,maximum,reserve,self.profile.safety_tokens,m['model_config_digest'])
         coord.serialized=self.serialized
-        # Dynamic retrieval is optional; the raw working-state version remains
-        # independently addressable and is never inferred from epoch cards.
-        context={'type':'memory_context_data','trust':'UNTRUSTED_DATA_NOT_AUTHORITY','working_state':state,
+        # User messages are never folded by an epoch. Avoid sending a second
+        # copy of every earlier prompt in addition to the original user turns.
+        state_view = {key: value for key, value in state.items() if key not in {'accepted_user_material', 'user_constraints'}}
+        # Repeated successful reads of one file version otherwise duplicate
+        # the same observation in the fixed prefix on every turn.
+        observations = []
+        seen_reads = set()
+        for item in reversed(state['host_observations']):
+            if item['tool'] == 'read' and item.get('version') and not item['is_error']:
+                key = (item.get('path'), item['version'])
+                if key in seen_reads:
+                    continue
+                seen_reads.add(key)
+            observations.append(item)
+        state_view['host_observations'] = observations[::-1]
+        context={'type':'memory_context_data','trust':'UNTRUSTED_DATA_NOT_AUTHORITY','working_state':state_view,
             'working_state_digest':state_key,'host_runtime_status':runtime_status,'retrieved_evidence':[]}
         prefix=[{'role':'user','content':canonical(context).decode()}]
         available=maximum-reserve-self.profile.safety_tokens-coord.estimate(system,prefix,tools)
         epoch=EpochProjection(self.store,self.runtime)
-        view,trace=epoch.project(rid,groups(self.store.messages(rid)),system=system,tools=tools,serialize=self.serialized,
-            available_history=available,scale=coord.scale,prefix_messages=prefix,
-            fits_limit=lambda msg:coord.estimate(system,msg,tools)+reserve+self.profile.safety_tokens<=maximum)
-        messages=[*prefix,*[msg for group in view for msg in group]];groups(messages)
+        def fits(messages):
+            return coord.estimate(system, messages, tools) + reserve + self.profile.safety_tokens <= maximum
+
+        artifacts = set()
+        def fit_reads(view, source_rows):
+            # Check the candidate before committing an epoch, then apply the
+            # same request-only projection to its verified replay.
+            artifacts.clear()
+            if fits([*prefix, *[m for group in view for m in group]]):
+                return view
+            from ..context import ContextEngine
+            engine = ContextEngine(self.store, self.runtime, provider=self.provider)
+            bounded = list(view)
+            results = {row['data']['tool_call_id']: row for row in source_rows if row['data']['role'] == 'tool'}
+            for i, group in enumerate(view):
+                if not group or not group[0].get('tool_calls'):
+                    continue
+                if any(call['name'] != 'read' for call in group[0]['tool_calls']):
+                    continue
+                if any(msg.get('is_error') for msg in group):
+                    continue
+                refs = set()
+                preview = engine._bounded_group(rid, group, 768, refs)
+                if preview == group:
+                    continue
+                originals = [results[m['tool_call_id']] for m in group if m['role'] == 'tool']
+                if not all(epoch.successful_tool(row) for row in epoch.live._verify_sources(rid, originals)):
+                    continue
+                artifacts.update(refs)
+                bounded[i] = preview
+                if fits([*prefix, *[m for g in bounded for m in g]]):
+                    break
+            else:
+                raise RepoError('UNCOMPRESSIBLE_REQUIRED_CONTEXT')
+            for ref in artifacts:
+                epoch.live._reference(rid, ref)
+            return bounded
+
+        view, trace = epoch.project(rid, None, system=system, tools=tools, serialize=self.serialized,
+            available_history=available, scale=coord.scale, prefix_messages=prefix,
+            fits_limit=fits, fit_view=fit_reads, expected_message_ids=[str(r['seq']) for r in records])
+        if artifacts:
+            trace['bounded_read_artifacts'] = sorted(artifacts)
+            trace['reason'] = 'BOUNDED_READ_PREVIEW'
+        # Fit ranked evidence into the space left after mandatory history.
+        # Use the actual provider serialization (including escaping and aliases).
+        history = [msg for group in view for msg in group]
+        selected = []
+        messages = [*prefix, *history]
+        for hit in hits:
+            candidate = {**context, 'retrieved_evidence': [*selected, hit]}
+            trial = [{'role': 'user', 'content': canonical(candidate).decode()}, *history]
+            if coord.estimate(system, trial, tools) + reserve + self.profile.safety_tokens <= maximum:
+                selected.append(hit)
+                messages = trial
+        groups(messages)
         breakdown=coord.assert_fits(system,messages,tools,guidance);request=self.serialized(system,messages,tools)
         epoch.assert_current(rid,trace)
         envelope=ProviderEnvelope(profile_digest=digest(run['data'].get('model_config',{})),messages=messages,rebase_verified=False)
@@ -655,7 +725,8 @@ class MemoryService:
             model_config_digest=m['model_config_digest'],provider_protocol_profile_digest=envelope.profile_digest,
             knowledge_snapshot_digest=m['knowledge_snapshot_digest'],knowledge_index_digest=m['knowledge_index_digest'],
             working_state_digest=state_key,summary_node_ids=[],summary_cutoff=0,retrieval_trace_digest=trace_id,
-            selected_memory_ids_versions=[],tool_schema_digest=digest(tools),control_epoch=run['control_epoch'],writer_epoch=run['writer_epoch'],
+            selected_memory_ids_versions=[{'id':h['id'],'version':h['version']} for h in selected],
+            tool_schema_digest=digest(tools),control_epoch=run['control_epoch'],writer_epoch=run['writer_epoch'],
             revocation_epoch=fence[2],authorization_digest=fence[3],visibility_domain=run['data']['visibility'],
             estimated_input_tokens=breakdown.estimated_input_total,reserved_output_tokens=reserve,
             serialized_request_digest=digest(request),protocol_envelope_ref=envelope_ref,mode=self.profile.mode,
@@ -701,9 +772,21 @@ class MemoryService:
         import re
         run=self.runtime.run(run_id)
         if run['data']['visibility']!='DEV' or not self.profile.semantic_consolidation or not self.profile.learning_enabled:return
-        records=self.history.records(run_id)
-        last=next((r for r in reversed(records) if r['message']['role']=='user'),None)
-        if not last or not re.match(r'(?i)\s*(correction:|remember:|preference:|更正[:：]|记住[:：]|偏好[:：])',last['message'].get('content','')):return
+        # Only a newly submitted user message can trigger extraction. Looking
+        # back past a tool result would charge again for the same correction
+        # because the full prefix digest changes on every tool call.
+        with contextlib.closing(self.store.connect()) as c:
+            row = c.execute("SELECT id,data FROM messages WHERE run_id=? ORDER BY id DESC LIMIT 1", (run_id,)).fetchone()
+        if row is None:
+            return
+        message = json.loads(row["data"])
+        if message["role"] != "user" or not re.match(
+                r'(?i)\s*(correction:|remember:|preference:|更正[:：]|记住[:：]|偏好[:：])', message.get('content', '')):
+            return
+        records = self.history.records(run_id)
+        if not records or records[-1]['seq'] != row['id']:
+            raise RepoError('MEMORY_REQUEST_STALE')
+        last = records[-1]
         job=self.jobs.enqueue(run['data']['manifest']['scope'],run_id,digest(records),self.profile_digest,'CORRECTION:'+last['ref']['source_id'],
                              {'control':run['control_epoch'],'writer':run['writer_epoch'],'revocation':self.repo.epoch()})
         job=self.jobs.claim(job['id'])
@@ -714,7 +797,10 @@ class MemoryService:
             else:
                 with self.store.tx() as c:self.jobs.finish(job,[],c)
         except Exception as exc:
-            self.repo.put('memory_control',uid('correction-failure-'),{'run_id':run_id,'code':getattr(exc,'code',type(exc).__name__)})
+            code = getattr(exc, 'code', type(exc).__name__)
+            with self.store.tx() as c:
+                self.jobs.reject(job, code, c)
+                self.repo.put('memory_control',uid('correction-failure-'),{'run_id':run_id,'code':code}, c)
 
     def close(self):
         if self.encoder and self.owns_encoder:self.encoder.close()

@@ -28,4 +28,4 @@ where = ["src"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
-markers = ["isolation: requires Linux root chroot or Docker", "docker_backend: requires an explicit Docker daemon and pinned image", "live: explicitly paid external model integration"]
+markers = ["isolation: requires Linux root chroot or Docker", "docker_backend: requires an explicit Docker daemon and pinned image", "windows_host: requires Windows host file APIs", "live: explicitly paid external model integration"]

@@ -9,7 +9,7 @@ from .models import OperationRequest, TERMINAL
 from .context import ContextEngine
 from .evolved import EvolvedWorker
 from .tool_models import definitions
-from .util import RepoError, ProviderNotDispatched, uid, digest, canonical
+from .util import RepoError, ProviderNotDispatched, uid, digest, canonical, display_token_counts, reported_token_counts
 
 REVIEW_CALL_LIMIT = 8
 REVIEW_GUIDANCE = (
@@ -174,17 +174,24 @@ class CodingAgent:
                 raise RepoError('STAGNATION_AFTER_WRITE' if candidate else 'NO_PROGRESS','Repeated cross-tool inspections without new task evidence; candidate retained, not verified')
         return True
     async def _retry_hint(self,run,components):
-        events=self.store.events(run["id"],trusted=True,limit=10000)
-        failures=[x for x in events if x["type"]=="tool.operation_finished" and x["data"]["tool_name"]=="process.run"]
-        if not failures:return
-        last=failures[-1]["data"];result=last["result"]
-        if not result.get("is_error"):return
-        signature=digest([last["action_digest"],result.get("relevant_state"),result.get("exit_code"),result.get("stderr")])
-        repeats=0
-        for x in reversed(failures):
-            d=x["data"];r=d["result"]
-            if digest([d["action_digest"],r.get("relevant_state"),r.get("exit_code"),r.get("stderr")])!=signature:break
-            repeats+=1
+        def failure_signature(data):
+            result = data["result"]
+            return digest([data["action_digest"], result.get("relevant_state"),
+                           result.get("exit_code"), result.get("stderr")])
+
+        events = self.store.trusted_run_events(run["id"], ("tool.operation_finished",),
+                                               newest_first=True, tool="process.run")
+        with contextlib.closing(events):
+            latest = next(events, None)
+            if not latest or not latest["data"]["result"].get("is_error"):
+                return
+            result = latest["data"]["result"]
+            signature = failure_signature(latest["data"])
+            repeats = 1
+            for event in events:
+                if not event["data"]["result"].get("is_error") or failure_signature(event["data"]) != signature:
+                    break
+                repeats += 1
         cfg=await self.worker.invoke(components["retry_policy"],{"operation":"retry","repeated_failures":repeats,"last_error":result.get("stderr","")[:2000]},run["id"])
         threshold=max(1,min(int(cfg.get("max_identical_failures",3)),10))
         enabled=cfg.get("require_new_evidence",False)
@@ -321,6 +328,19 @@ class CodingAgent:
                 current_goal=self.runtime.current_goal(run)
                 memory_cfg=await self.worker.invoke(components["memory_policy"],{"operation":"memory_selection","goal":current_goal},run_id)
                 system_suffix=""
+                if any(t['name']=='host.transfer' for t in tools):
+                    system_suffix += (
+                        '\nWindows host workspace: ' + str(self.broker.host_workspace) +
+                        '. Sandbox paths are replicas. For user-requested host moves, renames, '
+                        'copies or exports submit host.transfer directly. Host approval is built in, '
+                        'even when workspace_write is false. Never substitute ASK_USER for approval. '
+                        'Resolve references using conversation and glob. Ask only if ambiguous. '
+                        'Use move for a published original, export for an unpublished artifact. '
+                        'For follow-up renames/moves use the latest successful destination as source, '
+                        'even outside the workspace. User-tracked files are also eligible. '
+                        'Do not use process.run or sandbox move for host paths. Report the receipt.')
+                    if getattr(self.broker, 'tracked_file', None):
+                        system_suffix += '\nUser-selected host file: ' + self.broker.tracked_file['destination']
                 guidance=await self.worker.invoke(components["planning_policy"],{"operation":"next_action_guidance","goal":current_goal,"usage":run["data"]["budget_used"]},run_id)
                 manifest = run['data']['manifest']
                 authorization = run['data'].get('authorization', {})
@@ -352,7 +372,7 @@ class CodingAgent:
                         from .session_experience import SessionExperiences
                         active_session=SessionExperiences(self.runtime).entries(run_id)
                         active_grants={s['session_grant_id'] for s in active_session.values()}
-                        previously_offered={gid for o in self.store.values('capability_offer') if o['run_id']==run_id
+                        previously_offered={gid for o in self.store.run_objects('capability_offer',run_id)
                             for gid in (self.store.get('capability_route',o['route_id']) or {}).get('session_grants',{}).values()}
                         if previously_offered-active_grants:
                             system_suffix+='\nSession experience authorization is inactive or revoked. Do not rely on previously offered session guidance as currently validated; independently check the task evidence.'
@@ -560,11 +580,25 @@ class CodingAgent:
         with contextlib.closing(self.store.connect()) as c:
             d=c.execute("SELECT data FROM deliveries WHERE run_id=?",(run_id,)).fetchone()
         usage={"input_tokens":0,"output_tokens":0,"usage_available":False}
-        for event in self.store.events(run_id,trusted=True,limit=10000):
-            if event["type"] in {"model.completed","model.stale_response_discarded","model.response_rejected","model.failed"}:
-                u=event["data"].get("usage",{});usage["usage_available"] |= bool(u)
-                usage["input_tokens"]+=u.get("input_tokens",u.get("prompt_tokens",0)) or 0
-                usage["output_tokens"]+=u.get("output_tokens",u.get("completion_tokens",0)) or 0
+        unreported = {"input_tokens", "output_tokens"}
+        incomplete = False
+        model_events = ("model.completed", "model.stale_response_discarded", "model.response_rejected", "model.failed")
+        for event in self.store.trusted_run_events(run_id, model_events):
+            counts = display_token_counts(event["data"].get("usage"))
+            if counts is None or None in counts:
+                incomplete = True
+            else:
+                usage["usage_available"] = True
+            if counts is None:
+                continue
+            for key, count in zip(("input_tokens", "output_tokens"), counts):
+                if count is not None:
+                    unreported.discard(key)
+                    usage[key] += count
+        if incomplete and len(unreported) < 2:
+            usage["usage_complete"] = False
+            if unreported:
+                usage["unreported"] = sorted(unreported)
         result={"usage":usage,"run_id":run_id,"state":run["state"],"reason":run["data"].get("end_reason"),"manifest":run["data"]["manifest"],"budget_used":run["data"]["budget_used"],"workspace":run["data"]["workspace"],"delivery":json.loads(d[0]) if d else None}
         if run['data'].get('user_question'):
             result['user_question']=run['data']['user_question']
@@ -577,23 +611,47 @@ class CodingAgent:
         if review and review['control_epoch'] == run['control_epoch']:
             result['candidate_review'] = review
         memory=getattr(self,'memory',None)
-        if memory and run['data']['manifest'].get('memory_schema_version')==2:
-            rows=[r for r in memory.repo.values('memory_budget') if r['run_id']==run_id]
+        if run['data']['manifest'].get('memory_schema_version')==2:
+            from .memory.repository import MemoryRepository
+            repo = memory.repo if memory else MemoryRepository(self.store)
+            projection = self.store.get('projection', run_id) or {}
+            trace = projection.get('live_compact') or {}
+            request = projection.get('manifest') or {}
+            mode = (result['manifest'].get('context_compaction') or {}).get('mode', 'legacy')
+            profile_ref = result['manifest'].get('memory_profile_digest')
+            try:
+                profile = self.store.read_json(profile_ref) if profile_ref else {}
+            except (RepoError, OSError, ValueError):
+                # Historical reports must remain readable after a profile is lost.
+                profile = {}
+            result['context'] = {
+                'memory_revision': profile.get('implementation_revision'),
+                'retrieval_mode': request.get('mode', profile.get('mode')),
+                'compaction': mode,
+                'last_request_memory_hits': len(request.get('selected_memory_ids_versions', [])),
+                'epoch_generation': trace.get('epoch_generation'),
+                'history_tokens_saved_estimate': trace.get('total_projection_savings'),
+            }
+            rows=repo.run_values('memory_budget',run_id)
             purposes={}
             for row in rows:
                 if row['state']=='NOT_DISPATCHED':continue
                 totals=purposes.setdefault(row['purpose'],{'calls':0,'input_tokens':0,'output_tokens':0,'unknown_usage_calls':0,'conservative_reserved_tokens':0,'seconds':0})
-                u=row['usage'];totals['calls']+=1;totals['input_tokens']+=u.get('input_tokens',u.get('prompt_tokens',0)) or 0
-                totals['output_tokens']+=u.get('output_tokens',u.get('completion_tokens',0)) or 0
+                inputs, outputs = reported_token_counts(row['usage']) or (0, 0)
+                totals['calls']+=1;totals['input_tokens']+=inputs
+                totals['output_tokens']+=outputs
                 totals['unknown_usage_calls']+=row['state']!='SETTLED'
                 if row['state']!='SETTLED':totals['conservative_reserved_tokens']+=row['charged_tokens']
                 totals['seconds']+=row.get('seconds',0)
             result['memory_cost']={'by_purpose':purposes,'known_total_tokens':sum(x['input_tokens']+x['output_tokens'] for x in purposes.values()),
                 'usage_complete':all(x['unknown_usage_calls']==0 for x in purposes.values()),'estimate_only':True,
-                'index_build_records_for_pinned_index':[x for x in memory.repo.values('memory_control') if x.get('index_build') and x.get('index')==run['data']['manifest']['knowledge_index_digest']],
-                'retrieval_seconds':sum(t['seconds'] for t in memory.repo.values('retrieval_traces') if t['run_id']==run_id)}
+                'index_build_records_for_pinned_index':repo.index_build_records(result['manifest']['knowledge_index_digest']),
+                'retrieval_seconds':sum(t['seconds'] for t in repo.run_values('retrieval_traces',run_id))}
+            result['memory_cost']['charged_tokens'] = sum(row['charged_tokens'] for row in rows)
+            if 'total_token_budget' in profile:
+                result['memory_cost']['total_token_budget'] = profile['total_token_budget']
             result['memory_cost']['not_dispatched_reservations']=sum(r['state']=='NOT_DISPATCHED' for r in rows)
-        offers=[o for o in self.store.values('capability_offer') if o['run_id']==run_id]
+        offers=self.store.run_objects('capability_offer',run_id)
         if offers:
             from .capabilities import CapabilityRouter
             from .memory.consolidation import Consolidator

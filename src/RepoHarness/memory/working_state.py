@@ -80,7 +80,14 @@ class History:
         run = self.runtime.run(run_id); m = run["data"]["manifest"]
         self.repo.check([m["knowledge_snapshot_digest"], m["knowledge_index_digest"], run_id])
         with contextlib.closing(self.store.connect()) as c:
+            c.execute("BEGIN")
             rows = c.execute("SELECT id,data FROM messages WHERE run_id=? ORDER BY id", (run_id,)).fetchall()
+            return self._records(run, rows, c)
+
+    def _records(self, run, rows, c):
+        run_id = run["id"]
+        m = run["data"]["manifest"]
+        roots = set()
         result = [];tool_paths={}
         for row in rows:
             raw = json.loads(row["data"]); message = semantic_message(raw)
@@ -100,12 +107,13 @@ class History:
                     if path and isinstance(output.get('version'),str):ref=ref.model_copy(update={'source_version':{path:output['version']}})
                     for name in ['artifact','source_artifact','result_artifact','output_snapshot']:
                         candidate=output.get(name)
-                        if isinstance(candidate,str) and self.store.get('run_artifact',digest([run_id,candidate])):dependencies.append(candidate)
-            self.repo.check([ref.source_id,ref.content_digest,*dependencies])
+                        if isinstance(candidate,str) and self.store.get('run_artifact',digest([run_id,candidate]),c):dependencies.append(candidate)
+            roots.update((ref.source_id,ref.content_digest,*dependencies))
             record={"ref": ref.model_dump(), "message": redact_data(message), "seq": row["id"]}
             record['artifact_dependencies']=dependencies
             record['quote_fields']=[{'text':text,'selector':selector} for text,selector in evidence_texts(record)]
             result.append(record)
+        self.repo.check(roots, c)
         return result
 
     def known_secrets(self,run_id):
@@ -271,10 +279,8 @@ class WorkingStateReducer:
         run = self.runtime.run(run_id); m = run["data"]["manifest"]
         recent = (self.history.records(run_id) if records is None else records)[-8:]
         errors = [str(r["message"].get("content", ""))[:600] for r in recent if r["message"].get("is_error")]
-        events=self.store.events(run_id,trusted=True,limit=10000)
-        last_resume=max((e['sequence'] for e in events if e['type']=='run.resumed'),default=-1)
-        last_model=max((e['sequence'] for e in events if e['type']=='model.completed'),default=-1)
-        phase = ('DEBUG' if errors else 'RESUME' if last_resume>last_model else
+        latest = self.store.latest_run_event(run_id, ('run.resumed', 'model.completed'))
+        phase = ('DEBUG' if errors else 'RESUME' if latest and latest['type']=='run.resumed' else
                  'VERIFY' if state.get('current_subgoal_source')=='MODEL_PLAN_PROPOSAL' and re.search(r'(?i)\b(verify|verification|validate|test)\b|验收|验证|测试',state['current_subgoal']) else
                  'EDIT' if state['active_files'] else 'PLAN')
         semantic_query = query if query is not None else " ".join(dict.fromkeys([state.get('current_request',''),state["current_subgoal"], *state["active_files"], *errors]))[:2500]

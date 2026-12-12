@@ -4,12 +4,28 @@ The original messages and native protocol envelopes remain untouched in Store.
 Each diagnostic group has a stable content address; index pages put mutations
 and checks first and refer to original owned results instead of escaped copies.
 """
+import contextlib
 import json
 from .commands import verification_command
 from .util import digest, redact_data
 
 
 def folded_archive(store, run_id, folded, source_records=None):
+    # Materialize and verify blobs before acquiring the writer. Register the
+    # index, every group and their lineage atomically in one transaction.
+    registrations = []
+    edges = []
+    with contextlib.closing(store.connect()) as reader:
+        ref = _build_archive(store, run_id, folded, source_records, reader, registrations, edges)
+    with store.tx() as c:
+        for artifact, kind in registrations:
+            store.put('run_artifact', digest([run_id, artifact]),
+                      {'run_id': run_id, 'artifact': artifact, 'kind': kind}, c)
+        c.executemany('INSERT OR IGNORE INTO lineage(child,parent) VALUES(?,?)', edges)
+    return ref
+
+
+def _build_archive(store, run_id, folded, source_records, reader, registrations, edges):
     # Optional raw provenance is supplied by the shared ContextEngine. Never
     # recursively archive a generated card or a previous summary as new fact.
     sources=[]
@@ -31,7 +47,7 @@ def folded_archive(store, run_id, folded, source_records=None):
                 if not isinstance(body, dict): body = {}
                 name = call.get('name'); args = call.get('arguments', {})
                 ref = next((body[k] for k in ('result_artifact', 'artifact', 'source_artifact')
-                            if isinstance(body.get(k), str) and store.get('run_artifact', digest([run_id, body[k]]))), None)
+                            if isinstance(body.get(k), str) and store.get('run_artifact', digest([run_id, body[k]]), reader)), None)
                 recovery = name in {'artifact.read', 'history.expand', 'history.search'}
                 item = {'tool_call_id': message.get('tool_call_id'), 'tool': name,
                         **{k: body[k] for k in ('path', 'version', 'exit_code', 'is_error', 'code', 'changed_paths', 'versions') if k in body}}
@@ -58,20 +74,19 @@ def folded_archive(store, run_id, folded, source_records=None):
             rows=sources[position]
             if [r['data'] for r in rows]!=group:raise RepoError('HISTORY_ARCHIVE_NOT_RAW_SOURCE')
             raw_ref=store.json_blob(source_archive(rows))
-            store.put('run_artifact',digest([run_id,raw_ref]),{'run_id':run_id,'artifact':raw_ref,'kind':'history_raw_source'})
+            registrations.append((raw_ref, 'history_raw_source'))
             parents={run_id,*('message:'+r['id'] for r in rows),*(digest(r['data']) for r in rows)}
             for message in group:
                 if message['role']=='tool':
                     try:body=json.loads(message.get('content',''))
                     except (ValueError,TypeError):body={}
                     if isinstance(body,dict):parents.update(body[k] for k in ('artifact','result_artifact','source_artifact','output_snapshot') if isinstance(body.get(k),str))
-            with store.tx() as c:
-                c.executemany('INSERT OR IGNORE INTO lineage(child,parent) VALUES(?,?)',[(raw_ref,p) for p in parents if raw_ref!=p])
+            edges.extend((raw_ref, p) for p in parents if raw_ref != p)
             provenance={'raw_source_ref':raw_ref,'source_message_ids':[r['id'] for r in rows],'source_digest':digest(rows)}
         ref = store.json_blob({'kind': 'history_group', 'data_not_authority': True, 'messages': detail,**provenance})
-        store.put('run_artifact', digest([run_id, ref]), {'run_id': run_id, 'artifact': ref, 'kind': 'history_group'})
+        registrations.append((ref, 'history_group'))
         if provenance:
-            with store.tx() as c:c.execute('INSERT OR IGNORE INTO lineage(child,parent) VALUES(?,?)',(ref,provenance['raw_source_ref']))
+            edges.append((ref, provenance['raw_source_ref']))
         tools = [c['name'] for c in calls.values()]
         paths = [str(c.get('arguments', {}).get('path', ''))[:180] for c in calls.values() if c.get('arguments', {}).get('path')]
         entries.append({'group_artifact': ref, 'tools': tools, 'paths': paths, 'priority': priority})
@@ -81,7 +96,7 @@ def folded_archive(store, run_id, folded, source_records=None):
             'instruction': 'Read a group_artifact for a specific action, or workspace.diff for current changes. Raw protocol history is retained by Host; this index is diagnostic.',
             'groups': [{'original_group_position': i, **e} for i, e in ordered]}
     ref = store.json_blob(view)
-    store.put('run_artifact', digest([run_id, ref]), {'run_id': run_id, 'artifact': ref, 'kind': 'history_index'})
+    registrations.append((ref, 'history_index'))
     if source_records is not None:
-        with store.tx() as c:c.executemany('INSERT OR IGNORE INTO lineage(child,parent) VALUES(?,?)',[(ref,e['group_artifact']) for e in entries])
+        edges.extend((ref, e['group_artifact']) for e in entries)
     return ref

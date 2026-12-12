@@ -1,4 +1,6 @@
 """Host-owned, expiring advisory reuse. Never a Release activation authority."""
+import contextlib
+
 from .util import RepoError, digest, now, uid
 
 
@@ -47,7 +49,7 @@ class SessionExperiences:
                 except RepoError as exc:filtered.append({'episode_id':episode['episode_id'],'reason':exc.code})
             # Only count run-owned tool outcomes; never read private graders.
             import json
-            with self.store.connect() as c:
+            with contextlib.closing(self.store.connect()) as c:
                 for row in c.execute('SELECT result FROM operations WHERE run_id=? AND result IS NOT NULL',(run['id'],)):
                     if json.loads(row[0]).get('is_error'):error_count+=1
         members={r['id'] for r in runs};patterns=[]

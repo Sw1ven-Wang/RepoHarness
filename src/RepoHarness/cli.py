@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 from .models import Contract, Budget, Candidate
 from .providers import ScriptedProvider, OpenAIProvider, AnthropicProvider
-from .service import RepoHarness
-from .util import RepoError, uid, atomic_write
+from .service import RepoHarness, DEFAULT_COMPACTION, default_memory_profile, default_compact_profile
+from .util import RepoError, uid, atomic_write, reserved_name
 
 def output(value):print(json.dumps(value,ensure_ascii=False,indent=2,default=str))
 def load(path):return json.loads(Path(path).read_text(encoding='utf-8'))
@@ -47,7 +47,10 @@ def provider(args):
         if getattr(args,'thinking',None):options['thinking']=args.thinking
         if getattr(args,'max_output_tokens',None):options['max_tokens']=args.max_output_tokens
         if getattr(args,'temperature',None) is not None:options['temperature']=args.temperature
-    return cls(**options)
+    instance = cls(**options)
+    if args.provider == 'openai' and getattr(args, 'interactive_reconnect', False):
+        instance.interactive_reconnect = True
+    return instance
 
 def parser():
     p=argparse.ArgumentParser(prog='RepoHarness',description='Standalone coding agent with evidence-bound delivery and controlled evolution')
@@ -67,8 +70,10 @@ def parser():
     p.add_argument('--thinking',choices=['enabled','disabled'])
     p.add_argument('--max-output-tokens',type=int)
     p.add_argument('--temperature',type=float)
-    p.add_argument('--memory-profile',type=Path,help='Explicit Memory v2 profile for new Runs; required unchanged on resume')
-    p.add_argument('--context-compaction',choices=['legacy','live-experimental','live-experimental-v2','live-additive'],default='legacy',help='Opt-in local history projection; fixed for each Run')
+    memory=p.add_mutually_exclusive_group()
+    memory.add_argument('--memory-profile',type=Path,help='Custom Memory 2.1 profile (default for new tasks: lexical_only)')
+    memory.add_argument('--memory-v1',action='store_true',help='Use the legacy Memory v1 path for new tasks')
+    p.add_argument('--context-compaction',choices=['legacy','live-experimental','live-experimental-v2','live-additive'],help='New tasks default to live-experimental-v2. Use legacy to disable Live Compact.')
     p.add_argument('--live-compact-profile',type=Path,help='Optional JSON live projection profile; required unchanged on resume')
     p.add_argument('--mcp-config',type=Path,help='Operator-owned legacy stdio MCP profiles; native sandbox only')
     sub=p.add_subparsers(dest='command',required=True)
@@ -145,8 +150,28 @@ def parser():
     ma=sub.add_parser('maintenance');ma.add_argument('action',choices=['inspect','backup','restore','prune']);ma.add_argument('--destination',type=Path);ma.add_argument('--apply',action='store_true');ma.add_argument('--source',type=Path)
     return p
 
+def context_options(args, manifest=None):
+    """Resolve coding defaults only on creation. Never reinterpret a saved Run."""
+    if manifest is not None:
+        compact = manifest.get('context_compaction') or {}
+        mode, profile = compact.get('mode', 'legacy'), compact.get('profile')
+        use_v2 = manifest.get('memory_schema_version') == 2
+    else:
+        new_task = args.command == 'run'
+        mode = args.context_compaction or (DEFAULT_COMPACTION if new_task and not args.memory_v1 else 'legacy')
+        profile = load(args.live_compact_profile) if args.live_compact_profile else None
+        if profile is None and mode == DEFAULT_COMPACTION:
+            profile = default_compact_profile()
+        use_v2 = args.memory_profile is not None or (new_task and not args.memory_v1 and mode != 'live-additive')
+    memory = None
+    if use_v2:
+        memory = load(args.memory_profile) if args.memory_profile else default_memory_profile()
+    return dict(memory_profile=memory, context_compaction=mode, live_compact_profile=profile)
+
+
 async def dispatch(args, *, output=output, terminal=None):
     if args.command=='tui':
+        args.interactive_reconnect = True
         from .tui import Terminal
         if getattr(args,'setup_provider',False):
             from .provider_setup import connect
@@ -190,20 +215,12 @@ async def dispatch(args, *, output=output, terminal=None):
     if args.command=='demo':
         from .demo import run_demo
         output(await run_demo(args.state_root,args.output,args.sandbox,args.image));return 0
-    memory_path = args.memory_profile
-    compact_mode = args.context_compaction
-    compact_profile = None
     continuing = terminal and args.command in {'attach', 'resume', 'turn', 'resolve_approval'}
-    if continuing:
+    saved = None
+    if continuing or args.command in {'resume', 'successor'}:
         from .storage import Store
         from .runtime import Runtime
         saved = Runtime(Store(args.state_root), None).run(args.run_id)['data']
-        if saved['manifest'].get('memory_schema_version') != 2:
-            memory_path = None
-        compact = saved['manifest'].get('context_compaction') or {}
-        compact_mode, compact_profile = compact.get('mode', 'legacy'), compact.get('profile')
-    elif args.live_compact_profile:
-        compact_profile = load(args.live_compact_profile)
     if terminal and args.command in {'turn','resolve_approval'} and terminal.model is not None:
         model = terminal.model
     elif terminal and args.command == 'attach' and args.run_id in terminal.session_models:
@@ -216,13 +233,30 @@ async def dispatch(args, *, output=output, terminal=None):
     on_delta = terminal.delta if terminal else None
     if getattr(args,'stream',False):
         on_delta = lambda text: print(text,end='',file=sys.stderr,flush=True)
-    app=RepoHarness(args.state_root,model,args.sandbox,args.image,on_delta=on_delta,
-                 memory_profile=load(memory_path) if memory_path else None,
-                 context_compaction=compact_mode, live_compact_profile=compact_profile)
+    options = context_options(args, saved['manifest'] if saved else None)
+    app=RepoHarness(args.state_root,model,args.sandbox,args.image,on_delta=on_delta,**options)
     mcp_servers=[]
     try:
         cmd=args.command
-        if continuing:
+        if cmd == 'save-new':
+            import re as filename_re
+            name = args.filename
+            if (not filename_re.fullmatch(r'[\w-][\w.-]*', name) or name.endswith('.')
+                    or reserved_name(name)):
+                raise RepoError('INVALID_FILENAME')
+            work = app.runtime.workspace(app.runtime.run(args.run_id))
+            data = app.store.read_blob(work.read(name)['artifact'])
+            target = args.workspace / name
+            try:
+                with target.open('xb') as f:
+                    f.write(data)
+            except FileExistsError:
+                raise RepoError('FILE_ALREADY_EXISTS') from None
+            output(f'已导出 {target}')
+            return 0
+        if cmd == 'successor' and saved['manifest'].get('memory_schema_version') == 2:
+            app.memory.assert_run_profile(args.run_id)
+        if continuing or cmd == 'resume':
             app.check_run_configuration(args.run_id)
             try:
                 app.releases.get(saved['manifest']['release_digest'])
@@ -302,6 +336,8 @@ async def dispatch(args, *, output=output, terminal=None):
         if cmd in {'run','resume','turn','resolve_approval'}:
             if terminal:
                 terminal.model=model
+                if os.name == 'nt':
+                    app.broker.host_workspace = Path(app.runtime.run(run_id)['data']['origin'])
             if args.mcp_config and (terminal or cmd=='run'):
                 from .mcp import MCPClient
                 for cfg in load(args.mcp_config)['servers']:

@@ -21,6 +21,9 @@ class Broker:
         self.progress=ProcessProgress(store,runtime)
     def available_tools(self,run):
         names=set(SCHEMAS)
+        if (not getattr(self,'host_workspace',None) or run['data'].get('benchmark_allocation')
+                or run['data']['visibility'] != 'DEV'):
+            names.discard('host.transfer')
         if not self.web_search_enabled(run):names.discard("web.search")
         if not run['data'].get('benchmark_allocation') or not getattr(self,'benchmark_self_test',None):names.discard('benchmark.self_test')
         if run['data'].get('benchmark_allocation'):names-={'delegate','process.start','mcp.call','skill.bind'}
@@ -319,6 +322,24 @@ class Broker:
 
     async def _execute(self,req,op_id):
         run=self.runtime.run(req.run_id);ws=self.runtime.workspace(run);a=req.arguments;n=req.tool_name
+        if n=='host.transfer':
+            if n not in self.available_tools(run):raise RepoError('HOST_TRANSFER_DISABLED')
+            from .host_transfer import transfer
+            from pathlib import Path
+            source = Path(a['source'])
+            receipt = getattr(self, 'tracked_file', None)
+            with contextlib.closing(self.store.connect()) as conn:
+                for row in conn.execute(
+                    "SELECT result FROM operations WHERE run_id=? AND state='SUCCEEDED' "
+                    "AND json_extract(request,'$.tool_name')='host.transfer' ORDER BY rowid DESC",
+                    (req.run_id,)):
+                    prior = json.loads(row['result'])
+                    if Path(prior['destination']) == source:
+                        receipt = prior
+                        break
+                    if prior['source_removed'] and Path(prior['source']) == source:
+                        raise RepoError('SOURCE_ALREADY_MOVED')
+            return transfer(ws, self.host_workspace, self.store.root, receipt=receipt, **a)
         if n=='web.search':
             if not self.web_search_enabled(run):raise RepoError('WEB_SEARCH_DISABLED')
             remaining=self.runtime.remaining_seconds(req.run_id)
@@ -345,7 +366,7 @@ class Broker:
             if n=="glob":return {"paths":files[:a["limit"]],"truncated":len(files)>a["limit"]}
             matches=[]
             for p in files:
-                try:lines=ws.path(p).read_text().splitlines()
+                try:lines=ws.path(p).read_text(encoding="utf-8-sig").splitlines()
                 except UnicodeError:continue
                 for i,line in enumerate(lines):
                     if a["query"] in line:matches.append({"path":p,"line":i+1,"text":line[:2000]})

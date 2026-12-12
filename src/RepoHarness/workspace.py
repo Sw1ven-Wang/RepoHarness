@@ -42,6 +42,15 @@ def relative_path(value: str) -> str:
             raise RepoError("PATH_DENIED",value)
     return p.as_posix()
 
+def _unified_lines(name, a, b):
+    """Render a diagnostic diff without joining unterminated input lines."""
+    for line in difflib.unified_diff(a.splitlines(True), b.splitlines(True),
+                                     fromfile="a/" + name, tofile="b/" + name):
+        yield line
+        if not line.endswith("\n"):
+            yield "\n\\ No newline at end of file\n"
+
+
 class Workspace:
     def __init__(self, root: Path | str, store):
         self.root=Path(root).resolve(strict=True);self.store=store
@@ -49,6 +58,7 @@ class Workspace:
     def path(self, value: str, writing=False):
         rel=relative_path(value); cur=self.root
         for part in PurePosixPath(rel).parts:
+            if part.lower().startswith("repocode.local.ini"): raise RepoError("CONTROL_PATH_DENIED")
             if part in CONTROL: raise RepoError("CONTROL_PATH_DENIED")
             cur=cur/part
             if cur.is_symlink(): raise RepoError("LINK_DENIED",rel)
@@ -70,6 +80,7 @@ class Workspace:
                 if p.is_symlink(): raise RepoError("LINK_DENIED",p.name)
                 if d in CONTROL: raise RepoError("CONTROL_PATH_DENIED")
             for name in sorted(files):
+                if name.lower().startswith("repocode.local.ini"): continue
                 p=Path(base)/name;rel=p.relative_to(self.root).as_posix()
                 self.path(rel)
                 s=p.stat()
@@ -91,10 +102,26 @@ class Workspace:
     def diff(self,baseline):
         old=self.store.read_json(baseline)["files"];new=self.manifest()["files"];parts=[]
         for rel in sorted(old.keys()|new.keys()):
+            if old.get(rel) == new.get(rel):
+                continue
+            if rel not in old:
+                parts.append(f"new file: {rel}\n")
+            elif rel not in new:
+                parts.append(f"deleted file: {rel}\n")
+            elif old[rel]["executable"] != new[rel]["executable"]:
+                mode = "executable" if new[rel]["executable"] else "non-executable"
+                parts.append(f"mode changed: {rel} ({mode})\n")
+            if rel in old and rel in new and old[rel]["blob"] == new[rel]["blob"]:
+                continue
             a=self.store.read_blob(old[rel]["blob"]) if rel in old else b""
             b=self.store.read_blob(new[rel]["blob"]) if rel in new else b""
-            if a!=b:
-                parts.extend(difflib.unified_diff(a.decode(errors="replace").splitlines(True),b.decode(errors="replace").splitlines(True),fromfile="a/"+rel,tofile="b/"+rel))
+            if b"\0" in a or b"\0" in b:
+                parts.append(f"Binary file changed: {rel} ({len(a)} -> {len(b)} bytes)\n")
+                continue
+            try:
+                parts.extend(_unified_lines(rel, a.decode(), b.decode()))
+            except UnicodeDecodeError:
+                parts.append(f"Non-UTF-8 file changed: {rel} ({len(a)} -> {len(b)} bytes)\n")
         return "".join(parts)
     def diff_view(self,baseline,path=None,offset=0,length=8000):
         """Bounded public-baseline diagnostic, never a Git patch exporter.
@@ -107,7 +134,12 @@ class Workspace:
         changed=[p for p in sorted(old.keys()|new.keys()) if old.get(p)!=new.get(p)]
         selected=[path] if path in changed else [] if path else changed
         parts=[];metadata=[]
+        # Retain only the requested window plus one character for next_offset.
+        position = 0
+        stop = offset + length
         for name in selected:
+            if position > stop and len(metadata) >= 100:
+                break
             a=self.store.read_blob(old[name]['blob']) if name in old else b''
             b=self.store.read_blob(new[name]['blob']) if name in new else b''
             row={'path':name,'before':old.get(name),'after':new.get(name),'before_bytes':len(a),'after_bytes':len(b)}
@@ -115,13 +147,23 @@ class Workspace:
                 row['text_diff']='BINARY_OR_LARGE_FILE_METADATA_ONLY'
             else:
                 try:
-                    parts.extend(difflib.unified_diff(a.decode('utf-8-sig').splitlines(True),b.decode('utf-8-sig').splitlines(True),fromfile='a/'+name,tofile='b/'+name))
-                except UnicodeError:row['text_diff']='BINARY_OR_ENCODING_METADATA_ONLY'
-            metadata.append(row)
-        text=''.join(parts);end=min(len(text),offset+length)
+                    before, after = a.decode('utf-8-sig'), b.decode('utf-8-sig')
+                except UnicodeError:
+                    row['text_diff']='BINARY_OR_ENCODING_METADATA_ONLY'
+                else:
+                    lines = _unified_lines(name, before, after) if position <= stop else ()
+                    for line in lines:
+                        if position + len(line) > offset:
+                            parts.append(line[max(0, offset-position):stop-position])
+                        position += len(line)
+                        if position > stop:
+                            break
+            if len(metadata) < 100:
+                metadata.append(row)
+        more = position > stop
         return {'baseline':baseline,'changed_paths':changed[:100],'changed_path_count':len(changed),
-                'files':metadata[:100],'diff':text[offset:end],'offset':offset,'next_offset':end if end<len(text) else None,
-                'truncated':end<len(text) or len(metadata)>100,'diagnostic_only':True,
+                'files':metadata,'diff':''.join(parts),'offset':offset,'next_offset':stop if more else None,
+                'truncated':more or len(selected)>100,'diagnostic_only':True,
                 'message':'Only changes in the authorized task copy relative to its public starting snapshot. Formal patch export and acceptance are separate.'}
     def guarded_snapshot(self,patterns):
         return digest({p:e for p,e in self.manifest()["files"].items() if any(fnmatch.fnmatchcase(p,x) for x in patterns)})

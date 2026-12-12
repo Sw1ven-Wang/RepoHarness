@@ -40,16 +40,32 @@ def encoder_batches(texts):
 def sparse_channels(items, query, symbols=(), rows=None):
     """Shared identifier/BM25 recall; callers authorize records before invoking."""
     rows=rows if rows is not None else [{'id':k,'terms':dict(Counter(terms(body(v))))} for k,v in items.items()]
-    q=set(terms(query));avg=sum(sum(r['terms'].values()) for r in rows)/max(1,len(rows))
+    # Document frequencies depend on the corpus, not the candidate being
+    # scored. Compute them once per query, with a stable term order for ties.
+    q = sorted(set(terms(query)))
+    if not rows:
+        return {'exact': [], 'bm25': []}
+    lengths = [sum(row['terms'].values()) for row in rows]
+    avg = sum(lengths) / len(rows)
+    idf = {}
+    for term in q:
+        df = sum(term in row['terms'] for row in rows)
+        if df:
+            idf[term] = math.log(1 + (len(rows) - df + .5) / (df + .5))
     words=re.findall(r'[A-Za-z_][A-Za-z0-9_./:-]{3,}',query)
     anchors={w for w in words if re.search(r'[_/.:\-]|[a-z][A-Z]',w) or (w.isupper() and len(w)>3)}|set(symbols)
     exact=[];sparse=[]
-    for row in rows:
-        if any(a in body(items[row['id']]) for a in anchors):exact.append(row['id'])
-        score=0;length=sum(row['terms'].values())
-        for term in q:
-            tf=row['terms'].get(term,0);df=sum(term in r['terms'] for r in rows)
-            if tf:score+=math.log(1+(len(rows)-df+.5)/(df+.5))*tf*2.2/(tf+1.2*(.25+.75*length/max(avg,1)))
+    for row, length in zip(rows, lengths):
+        if anchors and len(exact) < 8:
+            text = body(items[row['id']])
+            if any(a in text for a in anchors):
+                exact.append(row['id'])
+        score = 0
+        normalization = 1.2 * (.25 + .75 * length / max(avg, 1))
+        for term, weight in idf.items():
+            tf = row['terms'].get(term, 0)
+            if tf:
+                score += weight * tf * 2.2 / (tf + normalization)
         if score>0:sparse.append((row['id'],score))
     return {'exact':exact[:8],'bm25':[k for k,_ in sorted(sparse,key=lambda x:(-x[1],x[0]))[:20]]}
 

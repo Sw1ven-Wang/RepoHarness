@@ -214,8 +214,7 @@ class Consolidator:
 
     def terminal_claim(self, run_id):
         run = self.runtime.run(run_id); m = run["data"]["manifest"]
-        events = self.repo.store.events(run_id, trusted=True, limit=10000)
-        event = next((e for e in reversed(events) if e["type"] in {"delivery.committed", "run.ended"}), None)
+        event = self.repo.store.latest_run_event(run_id, ("delivery.committed", "run.ended"))
         if event is None: return []
         text = "Task outcome observation: "+json.dumps({"state":run["state"], "reason":run["data"].get("end_reason"),
                 "source_digest":self.runtime.workspace(run).snapshot(), "coverage":"registered_checks_only"},sort_keys=True)

@@ -8,6 +8,20 @@ from .governance import Releases
 from .agent import CodingAgent
 from .providers import model_configuration
 
+
+DEFAULT_COMPACTION = "live-experimental-v2"
+
+
+def default_memory_profile():
+    """Portable Memory 2.1 profile for new coding sessions, without encoder downloads."""
+    from .memory.models import MemoryProfile
+    return MemoryProfile(mode="lexical_only")
+
+
+def default_compact_profile():
+    return {"preserve_reasoning": True, "compact_closed_text": True}
+
+
 class RepoHarness:
     """Public composition root shared by CLI, tests and embedding applications."""
     def __init__(self,state_root,provider,sandbox="auto",image=None,on_delta=None,memory_profile=None,memory_encoder=None,*,context_compaction='legacy',live_compact_profile=None):
